@@ -14,7 +14,6 @@ const persisted = { statusFilter: 'open', deadlineFilter: 'all', groupSort: 'dea
 
 export async function render(container, params, ctx) {
   clear(container);
-  container.appendChild(el('h1', { class: 'view-title' }, 'ToDo'));
   const state = persisted;
 
   const chipRow = el('div', { class: 'chip-row' });

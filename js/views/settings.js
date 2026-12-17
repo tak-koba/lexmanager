@@ -24,13 +24,12 @@ export async function render(container, params, ctx) {
   const want = params && params.section;
   const hit = want ? items.find((x) => x.key === want) : null;
   if (hit) {
-    container.appendChild(el('h1', { class: 'view-title' }, hit.name));
+    ctx.setTitle(hit.name); // 画面名は上の帯に出す（本文に大見出しは置かない）
     if (hit.h) hit.h.remove();
     notes.forEach((n) => container.appendChild(n));
     container.appendChild(hit.sec);
     return;
   }
-  container.appendChild(el('h1', { class: 'view-title' }, '設定'));
   notes.forEach((n) => container.appendChild(n));
   const index = el('div', { class: 'settings-index' });
   for (const [groupName, keys] of SETTING_GROUPS) {

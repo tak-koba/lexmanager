@@ -85,6 +85,8 @@ function buildCtx() {
       }
     },
     openDialog: (opts) => openDialog(opts),
+    // 上の帯の中央の画面名を差し替える（ツール・設定の各欄など）
+    setTitle: (text) => { const t = document.getElementById('hdrTitle'); if (t) t.textContent = text; },
     getData: () => state.data,
     // iPhone版のOneDrive自動同期（未接続・PC版では null）
     get autosync() { return state.autosync || null; },
@@ -198,7 +200,7 @@ function updateHeader(match, hash) {
   }
   if (apps) apps.hidden = !top;
   const gear = document.getElementById('hdrSettings');
-  if (gear) gear.classList.toggle('active', match.view === 'settings');
+  if (gear) gear.hidden = match.view === 'settings'; // 設定の中では⚙を出さない（webedit と同じ）
   closeAppMenu();
 }
 

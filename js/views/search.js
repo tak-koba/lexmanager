@@ -6,7 +6,6 @@ import { clientEmails } from '../model.js';
 
 export async function render(container, params, ctx) {
   clear(container);
-  container.appendChild(el('h1', { class: 'view-title' }, '検索'));
 
   const initialQ = (params && params.q) || parseQFromHash();
   const initialCc = (params && params.cc === '1') || parseQFromHash('cc') === '1';

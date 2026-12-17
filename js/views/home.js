@@ -8,7 +8,6 @@ import { formatDateTime } from '../ui/dates.js';
 
 export async function render(container, params, ctx) {
   clear(container);
-  container.appendChild(el('h1', { class: 'view-title' }, 'ホーム'));
 
   const quickRow = el('div', { class: 'quick-actions' }, [
     el('button', { type: 'button', class: 'btn', onClick: async () => {

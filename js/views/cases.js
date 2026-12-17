@@ -6,7 +6,6 @@ const persisted = { q: '', typeFilter: 'all', statusFilter: 'active', sort: 'reg
 
 export async function render(container, params, ctx) {
   clear(container);
-  container.appendChild(el('h1', { class: 'view-title' }, '案件'));
 
   // 絞込条件は画面移動しても保持する（モジュール変数）
   const state = persisted;

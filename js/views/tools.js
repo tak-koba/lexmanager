@@ -27,7 +27,6 @@ export async function render(container, params, ctx) {
   const tool = params && params.tool ? tools.find((t) => t.key === params.tool) : null;
 
   if (!tool) {
-    container.appendChild(el('h1', { class: 'view-title' }, 'ツール'));
     container.appendChild(el('div', { class: 'tool-menu' }, tools.map((t) =>
       el('a', { href: `#/tools/${t.key}`, class: 'tool-card' }, [
         el('span', { class: 'tool-card-icon', 'aria-hidden': 'true' }, t.icon),
@@ -41,7 +40,7 @@ export async function render(container, params, ctx) {
   }
 
   container.appendChild(el('a', { href: '#/tools', class: 'btn btn-small tool-back' }, '← ツール一覧'));
-  container.appendChild(el('h1', { class: 'view-title' }, tool.title));
+  ctx.setTitle(tool.title); // 画面名は上の帯に出す（本文に大見出しは置かない）
   container.appendChild(await tool.build(ctx));
 }
 

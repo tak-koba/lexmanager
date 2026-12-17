@@ -179,7 +179,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .two-pane { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 20px; align-items: start; }
 .two-pane > * { min-width: 0; }
 .pane-list { position: sticky; top: calc(var(--header-h) + 16px); max-height: calc(100vh - var(--header-h) - 32px); overflow: auto; padding: 2px; }
-.pane-list .view-title { font-size: 18px; }
 .pane-detail { min-width: 0; }
 .pane-placeholder {
   padding: 60px 20px; text-align: center; color: var(--text-2);
@@ -191,7 +190,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .edit-bar:not(.editing) { justify-content: flex-end; }
 
 /* ---------- 共通部品 ---------- */
-.view-title { font-size: 22px; margin: 4px 0 14px; }
 .text-muted { color: var(--text-2); font-size: 13.5px; }
 .text-error { color: var(--danger); }
 .loading-state, .error-state, .empty-state { padding: 24px; color: var(--text-2); }
@@ -551,7 +549,6 @@ pre { white-space: pre-wrap; word-break: break-word; margin: 0; font-family: inh
   .hbtn-label { display: none; }
   .sidebar { display: none; }
   .view-root { padding: 14px 12px calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); }
-  .view-title { font-size: 20px; }
   .tab-bar {
     display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
     height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));

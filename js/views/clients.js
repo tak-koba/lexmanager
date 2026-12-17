@@ -7,7 +7,6 @@ const persisted = { q: '', typeFilter: 'all', retainerFilter: 'all', archFilter:
 
 export async function render(container, params, ctx) {
   clear(container);
-  container.appendChild(el('h1', { class: 'view-title' }, '顧客'));
 
   // 絞込条件は画面移動しても保持する（モジュール変数）
   const state = persisted;
