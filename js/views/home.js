@@ -6,6 +6,11 @@ import {
 } from './_shared.js';
 import { formatDateTime } from '../ui/dates.js';
 
+/** 秘書ダッシュボードの場所（DX\secretary-dashboard。事務所PCの 127.0.0.1:8766、iPhoneは Tailscale の /hisho/） */
+function secretaryDashboardUrl(ctx) {
+  return ctx.caps && ctx.caps.local ? 'https://office-dpc03.tail2a9308.ts.net/hisho/' : 'http://127.0.0.1:8766/';
+}
+
 export async function render(container, params, ctx) {
   clear(container);
   container.appendChild(el('h1', { class: 'view-title' }, 'ホーム'));
@@ -25,7 +30,9 @@ export async function render(container, params, ctx) {
       await quickCreateTodoDialog(ctx, all.cases);
       render(container, params, ctx);
     } }, '＋ToDo'),
-    el('button', { type: 'button', class: 'btn', title: 'Googleカレンダーを開く', onClick: openCalendar }, '📅 カレンダー')
+    el('button', { type: 'button', class: 'btn', title: 'Googleカレンダーを開く', onClick: openCalendar }, '📅 カレンダー'),
+    // 秘書ダッシュボード（別アプリ。事務所PCで動く）。PCは直接、iPhoneはTailscale経由で開く
+    el('a', { class: 'btn', href: secretaryDashboardUrl(ctx), target: '_blank', rel: 'noopener', title: '秘書ダッシュボードを開く（iPhoneはTailscaleをオンにしてから）' }, '🗂 秘書')
   ]);
   const syncPanel = el('div', { class: 'sync-panel', hidden: true });
   // ［同期］: PC と、OneDrive自動同期につないだiPhoneは押したらすぐ同期（確認なし）。
