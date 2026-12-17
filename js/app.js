@@ -4,6 +4,7 @@ import { getStore } from './api.js';
 import { showToast } from './ui/toast.js';
 import { openDialog, confirmDialog } from './ui/dialog.js';
 import { showLockScreen, isLockShown, IdleWatcher, asciiPasswordInput } from './lock.js';
+import { APP_VERSION } from './version.js';
 
 const viewRoot = document.getElementById('view-root');
 
@@ -668,6 +669,37 @@ async function startAutoSync(store) {
   sync.soon(1000);
 }
 
+/**
+ * PC版: 開いたままの画面が古い版のままにならないようにする。
+ * アプリの更新・再起動の後、サーバーの版（/api/meta）と画面の版（version.js）が違えば読み直す。
+ * 画面に戻ったときと5分ごとに確認。未保存の入力があるときは読み直さず知らせるだけ。
+ * 同じ組み合わせで読み直すのは1回だけ（本体を取り込んだのに再起動していないとき等に、読み直しを繰り返さないため）。
+ */
+function watchServerVersion(store) {
+  if (isLocalMode() || typeof store.meta !== 'function') return;
+  let told = false;
+  const check = async () => {
+    let m;
+    try { m = await store.meta(); } catch (e) { return; }
+    const serverVersion = m && m.appVersion;
+    if (!serverVersion || serverVersion === APP_VERSION) return;
+    const key = `lm-version-reload:${APP_VERSION}->${serverVersion}`;
+    if (sessionStorage.getItem(key)) return;
+    const unsaved = hasDirtyForm() || (typeof state.currentUnsavedCheck === 'function' && state.currentUnsavedCheck());
+    if (unsaved) {
+      if (!told) showToast('アプリが新しい版になりました。保存後に画面を読み込み直すと反映されます', 'info');
+      told = true;
+      return;
+    }
+    sessionStorage.setItem(key, '1');
+    location.reload();
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  window.addEventListener('focus', () => check());
+  setInterval(() => { if (document.visibilityState === 'visible') check(); }, 5 * 60 * 1000);
+  check();
+}
+
 async function bootstrap() {
   viewRoot.innerHTML = '<div class="loading-state">読み込み中…</div>';
   wireNav();
@@ -698,6 +730,7 @@ async function bootstrap() {
   }
   await setupLock();
   watchOtherTabs(state.store);
+  watchServerVersion(state.store);
 
   await refreshData();
 
