@@ -17,6 +17,7 @@ const ROUTES = [
   { pattern: /^#\/tools\/?$/, view: 'tools', params: () => ({}) },
   { pattern: /^#\/tools\/([^/]+)\/?$/, view: 'tools', params: (m) => ({ tool: decodeURIComponent(m[1]) }) },
   { pattern: /^#\/settings\/?$/, view: 'settings', params: () => ({}) },
+  { pattern: /^#\/settings\/([^/]+)\/?$/, view: 'settings', params: (m) => ({ section: decodeURIComponent(m[1]) }) },
   { pattern: /^#\/search(?:\?(.*))?$/, view: 'search', params: (m) => Object.fromEntries(new URLSearchParams(m[1] || '')) }
 ];
 
@@ -120,34 +121,8 @@ const PANES = {
   'case-detail': { list: 'cases', detail: 'case-detail', label: '案件', hash: '#/cases' }
 };
 
-// 「戻る」の表示名（直前の画面の種類 → 名前）
-const BACK_LABELS = {
-  home: 'ホーム', todos: 'ToDo', clients: '顧客一覧', cases: '案件一覧', 'client-detail': '顧客',
-  'case-detail': '案件', search: '検索結果', tools: 'ツール', settings: '設定'
-};
 
-/**
- * 詳細画面の戻るボタン。別の画面（ToDo・ホーム・別の詳細等）から来たときは「← ○○に戻る」で直前の画面へ
- * （ホーム画面に追加したiPhoneアプリにはブラウザの戻るボタンがないため）。同じ一覧から来たときは一覧へのリンク（狭い画面のみ表示）。
- */
-function buildBackLink(pane, fromHash) {
-  const from = fromHash ? matchRoute(fromHash) : null;
-  if (from && from.view !== pane.list && PANES[from.view] !== pane) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'btn btn-small back-link back-link-return';
-    btn.textContent = `← ${BACK_LABELS[from.view] || '前の画面'}に戻る`;
-    btn.addEventListener('click', () => history.back());
-    return btn;
-  }
-  const back = document.createElement('a');
-  back.className = 'btn btn-small back-link';
-  back.href = pane.hash;
-  back.textContent = `← ${pane.label}一覧`;
-  return back;
-}
-
-async function renderTwoPane(pane, match, ctx, fromHash) {
+async function renderTwoPane(pane, match, ctx) {
   const wrap = document.createElement('div');
   wrap.className = 'two-pane' + (pane.detail ? ' has-detail' : '');
   const left = document.createElement('div');
@@ -160,7 +135,6 @@ async function renderTwoPane(pane, match, ctx, fromHash) {
   const listMod = await import(`./views/${pane.list}.js`);
   const jobs = [listMod.render(left, { activeId: match.params.id }, ctx)];
   if (pane.detail) {
-    right.appendChild(buildBackLink(pane, fromHash));
     const body = document.createElement('div');
     right.appendChild(body);
     const detailMod = await import(`./views/${pane.detail}.js`);
@@ -172,6 +146,149 @@ async function renderTwoPane(pane, match, ctx, fromHash) {
     right.appendChild(ph);
   }
   await Promise.all(jobs);
+}
+
+// ---------------- 上の帯（業務アプリ統合 設計書 §5.2）と ⊞ アプリ切替（§6.2） ----------------
+// 左＝⊞（一番上の画面）／‹ 戻る（下の階層）、中央＝画面名、右＝検索（PCのみ）と⚙（必ず一番右）。
+
+// 行き先の控え表は 設計書 §10（DX\docs\2026-12-18-gyomu-apps-integration-design.md）。
+// ポートやURLを変えたら、秘書ダッシュボード・webedit の一覧も同じに直す。
+// pc＝事務所PCで開いたとき、phone＝iPhone版（GitHub Pages）で開いたとき。null は「準備中」。
+export const APP_LINKS = [
+  { key: 'entry', icon: '🏠', label: '入口', pc: null, phone: null },
+  { key: 'hisho', icon: '🗂', label: '秘書', pc: 'http://127.0.0.1:8766/', phone: 'https://office-dpc03.tail2a9308.ts.net/hisho/' },
+  { key: 'mail', icon: '✉️', label: 'メール', pc: 'http://127.0.0.1:8765/', phone: 'https://office-dpc03.tail2a9308.ts.net/' },
+  { key: 'lex', icon: '⚖️', label: 'LexManager', current: true }
+];
+
+// 画面名（帯の中央）
+const VIEW_TITLES = {
+  home: 'ホーム', clients: '顧客', 'client-detail': '顧客', cases: '案件', 'case-detail': '案件',
+  todos: 'ToDo', tools: 'ツール', settings: '設定', search: '検索'
+};
+// 一番上の画面（左に ⊞ を出す）。それ以外は「‹ 戻る」
+const TOP_VIEWS = new Set(['home', 'clients', 'cases', 'todos', 'tools', 'search']);
+
+function isTopScreen(match) {
+  if (!TOP_VIEWS.has(match.view)) return false;
+  return !(match.view === 'tools' && match.params.tool);
+}
+
+/** 「‹ 戻る」の行き先（直前の画面が分からないとき・同じ一覧から来たとき） */
+function parentHash(match) {
+  if (match.view === 'client-detail') return '#/clients';
+  if (match.view === 'case-detail') return '#/cases';
+  if (match.view === 'tools') return '#/tools';
+  if (match.view === 'settings' && match.params.section) return '#/settings';
+  return '#/home';
+}
+
+let currentMatch = null;
+
+function updateHeader(match, hash) {
+  currentMatch = match;
+  const title = document.getElementById('hdrTitle');
+  if (title) title.textContent = VIEW_TITLES[match.view] || 'LexManager';
+  const top = isTopScreen(match);
+  const back = document.getElementById('hdrBack');
+  const apps = document.getElementById('appSwitch');
+  if (back) {
+    back.hidden = top;
+    back.title = '前の画面へ戻る';
+  }
+  if (apps) apps.hidden = !top;
+  const gear = document.getElementById('hdrSettings');
+  if (gear) gear.classList.toggle('active', match.view === 'settings');
+  closeAppMenu();
+}
+
+function goBack() {
+  const match = currentMatch || matchRoute(location.hash) || matchRoute('#/home');
+  const parent = parentHash(match);
+  const from = fromHash ? matchRoute(fromHash) : null;
+  // 別の画面（ホーム・ToDo・別の種類の詳細など）から来たときはその画面へ（ホーム画面に置いたiPhoneアプリには戻るボタンがないため）。
+  // 同じ一覧・同じ種類の画面から来たとき、直前が分からないときは一つ上の画面へ。
+  const parentView = matchRoute(parent);
+  const sameFamily = from && (from.view === match.view || (parentView && from.view === parentView.view && fromHash === parent));
+  if (from && !sameFamily) history.back();
+  else location.hash = parent;
+}
+
+function appMenuEl() { return document.getElementById('appMenu'); }
+
+function closeAppMenu() {
+  const menu = appMenuEl();
+  if (!menu || menu.hidden) return;
+  menu.hidden = true;
+  const btn = document.getElementById('appSwitch');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+function openAppMenu() {
+  const menu = appMenuEl();
+  const btn = document.getElementById('appSwitch');
+  if (!menu || !btn) return;
+  const phone = isLocalMode();
+  menu.innerHTML = '';
+  for (const app of APP_LINKS) {
+    const url = app.current ? null : (phone ? app.phone : app.pc);
+    let item;
+    if (app.current) {
+      item = document.createElement('span');
+      item.setAttribute('aria-current', 'page');
+    } else if (url) {
+      item = document.createElement('a');
+      item.href = url;
+      item.target = '_blank';
+      item.rel = 'noopener';
+      if (app.key === 'hisho' && phone) item.title = 'iPhoneはTailscaleをオンにしてから';
+      item.addEventListener('click', () => closeAppMenu());
+    } else {
+      item = document.createElement('span');
+      item.setAttribute('aria-disabled', 'true');
+    }
+    item.className = 'app-menu-item';
+    item.setAttribute('role', 'menuitem');
+    const icon = document.createElement('span');
+    icon.className = 'ami-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = app.icon;
+    const label = document.createElement('span');
+    label.textContent = app.label;
+    item.append(icon, label);
+    const note = app.current ? '使用中 ✓' : (url ? '' : '準備中');
+    if (note) {
+      const n = document.createElement('span');
+      n.className = 'ami-note';
+      n.textContent = note;
+      item.appendChild(n);
+    }
+    menu.appendChild(item);
+  }
+  menu.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  const first = menu.querySelector('a');
+  if (first) first.focus();
+}
+
+function wireHeader() {
+  const back = document.getElementById('hdrBack');
+  if (back) back.addEventListener('click', goBack);
+  const btn = document.getElementById('appSwitch');
+  if (btn) {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const menu = appMenuEl();
+      if (menu && menu.hidden) openAppMenu(); else closeAppMenu();
+    });
+  }
+  document.addEventListener('click', (e) => {
+    const menu = appMenuEl();
+    if (menu && !menu.hidden && !menu.contains(e.target)) closeAppMenu();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAppMenu();
+  });
 }
 
 let lastHash = null;
@@ -197,12 +314,13 @@ async function render({ force = false } = {}) {
   // 直前の画面（同じ画面の再描画ではそのまま引き継ぐ）。詳細画面の「← ○○に戻る」に使う
   if (hash !== lastRenderedHash) fromHash = lastRenderedHash;
   lastRenderedHash = hash;
+  updateHeader(match, hash);
   viewRoot.innerHTML = '';
   try {
     state.currentView = match.view;
     const pane = PANES[match.view];
     if (pane) {
-      await renderTwoPane(pane, match, ctx, fromHash);
+      await renderTwoPane(pane, match, ctx);
     } else {
       const mod = await import(`./views/${match.view}.js`);
       await mod.render(viewRoot, match.params, ctx);
@@ -551,6 +669,7 @@ async function startAutoSync(store) {
 async function bootstrap() {
   viewRoot.innerHTML = '<div class="loading-state">読み込み中…</div>';
   wireNav();
+  wireHeader();
   wireSearch();
 
   try {

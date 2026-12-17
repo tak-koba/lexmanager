@@ -73,8 +73,6 @@ export async function render(container, params, ctx) {
   // 関連案件・名刺/添付（即時保存の操作）は編集中は表示しない（入力途中の内容が消えるのを防ぐ）。
   let editMode = isNew;
   let collectors = [];
-  // 一覧枠の戻るボタンを編集バーの左端へ移す（1行にまとめる）
-  const backLink = container.parentElement && container.parentElement.querySelector(':scope > .back-link');
   ctx.unsavedGuard.set(() => editMode && dirty);
 
   function renderAll() {
@@ -90,7 +88,7 @@ export async function render(container, params, ctx) {
       },
       onSave: saveAll,
       ...(isNew ? { label: '新規登録（未保存）', saveLabel: '登録' } : {})
-    }, backLink));
+    }));
     root.appendChild(buildHeaderSection());
     root.appendChild(buildContactSection());
     root.appendChild(buildDetailSection());

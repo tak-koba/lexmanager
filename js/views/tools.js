@@ -88,7 +88,7 @@ async function buildFreeSection(ctx) {
   try { st = await ctx.store.gcalStatus(); } catch (e) { /* 下で案内 */ }
   if (!st || !st.connected) {
     section.appendChild(el('p', {}, 'Googleカレンダーに接続すると使えます。'));
-    section.appendChild(el('a', { href: '#/settings', class: 'btn' }, '設定 → Googleカレンダー連携'));
+    section.appendChild(el('a', { href: '#/settings/gcal', class: 'btn' }, '設定 → Googleカレンダー連携'));
     return section;
   }
 

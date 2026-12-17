@@ -3,17 +3,97 @@ import { el, clear } from '../ui/dom.js';
 import { asciiPasswordInput, PASSWORD_RULE } from '../lock.js';
 import { confirmDialog } from '../ui/dialog.js';
 import { fieldLabel, formatFieldValue } from './_shared.js';
+import { APP_VERSION } from '../version.js';
 
 export async function render(container, params, ctx) {
   clear(container);
-  container.appendChild(el('h1', { class: 'view-title' }, '設定'));
-
+  // 各欄（section）をいったん組み立て、⚙の一覧（見出し＋行）か、選んだ1つの欄だけを出す（業務アプリ統合 設計書 §5.4）
+  const work = el('div', {});
   if (ctx.caps.ai || ctx.caps.trash || ctx.caps.update || ctx.caps.migrate || ctx.caps.mobileImport || ctx.caps.conflicts) {
-    await renderServerMode(container, ctx);
-    addToc(container);
+    await renderServerMode(work, ctx);
   } else {
-    await renderLocalMode(container, ctx);
+    await renderLocalMode(work, ctx);
   }
+  const items = [...work.querySelectorAll(':scope > section.section')].map((sec, i) => {
+    const h = sec.querySelector('h3');
+    const name = h ? h.textContent : `設定${i + 1}`;
+    return { sec, h, name, key: settingKey(name, i) };
+  });
+  const notes = [...work.children].filter((n) => !n.matches('section.section')); // 取得失敗の表示など
+
+  const want = params && params.section;
+  const hit = want ? items.find((x) => x.key === want) : null;
+  if (hit) {
+    container.appendChild(el('h1', { class: 'view-title' }, hit.name));
+    if (hit.h) hit.h.remove();
+    notes.forEach((n) => container.appendChild(n));
+    container.appendChild(hit.sec);
+    return;
+  }
+  container.appendChild(el('h1', { class: 'view-title' }, '設定'));
+  notes.forEach((n) => container.appendChild(n));
+  const index = el('div', { class: 'settings-index' });
+  for (const [groupName, keys] of SETTING_GROUPS) {
+    const rows = items.filter((x) => keys.includes(x.key.replace(/^s\d+$/, 'other')));
+    if (!rows.length) continue;
+    index.appendChild(settingGroup(groupName, rows.map((x) => settingRow(x.name, settingState(x.key, x.sec), `#/settings/${x.key}`))));
+  }
+  // 最後に「このアプリについて」（版数）
+  index.appendChild(settingGroup('このアプリについて', [
+    settingRow('バージョン', APP_VERSION, null),
+    settingRow('種類', ctx.caps.local ? 'iPhone版（この端末にデータを保存）' : 'PC版（事務所PCのデータフォルダ）', null)
+  ]));
+  container.appendChild(index);
+}
+
+// 欄の見出し → 行き先の名前（#/settings/<名前>）。ホーム・ツールからの案内もこの名前で開く
+const SETTING_KEYS = [
+  ['基本設定', 'basic'], ['端末名', 'device'], ['APIキー', 'apikey'], ['画面ロック', 'lock'], ['パスワード・ロック', 'lock'],
+  ['Googleカレンダー連携', 'gcal'], ['OneDrive自動同期', 'onedrive'], ['PCとのやり取り', 'manual'], ['iPhoneとのやり取り', 'mobile'],
+  ['バックアップ', 'backup'], ['競合一覧', 'conflicts'], ['旧データの移行', 'migrate'], ['旧iPhone版データの書き出し', 'legacy'],
+  ['アプリの更新', 'update'], ['アプリを終了', 'app']
+];
+const SETTING_GROUPS = [
+  ['この端末', ['basic', 'device', 'lock', 'apikey']],
+  ['連携', ['gcal', 'onedrive', 'manual', 'mobile']],
+  ['データ', ['backup', 'conflicts', 'migrate', 'legacy']],
+  ['アプリ', ['update', 'app', 'other']]
+];
+
+function settingKey(name, i) {
+  const hit = SETTING_KEYS.find(([title]) => name === title || name.startsWith(title));
+  return hit ? hit[1] : `s${i}`;
+}
+
+/** 行の右に出す「今の状態」（欄の中の表示から読み取れるものだけ） */
+function settingState(key, sec) {
+  const t = sec.textContent || '';
+  switch (key) {
+    case 'lock': return t.includes('🔒 設定済み') ? '設定済み' : '未設定';
+    case 'apikey': return t.includes('設定済み') ? '設定済み' : '未設定';
+    case 'gcal':
+      if (t.includes('⚠')) return '要ログイン';
+      if (t.includes('✅ 接続済み')) return '接続済み';
+      return t.includes('未接続') ? '未接続' : '';
+    case 'backup': {
+      const m = t.match(/最終バックアップ: (\d{4}-\d{2}-\d{2} \d{2}:\d{2})/);
+      return m ? m[1] : '';
+    }
+    default: return '';
+  }
+}
+
+function settingGroup(title, rows) {
+  return el('section', { class: 'set-group' }, [
+    el('h2', { class: 'set-head' }, title),
+    el('ul', { class: 'set-list' }, rows.map((r) => el('li', {}, r)))
+  ]);
+}
+
+function settingRow(name, state, href) {
+  const parts = [el('span', { class: 'set-name' }, name), state ? el('span', { class: 'set-state' }, state) : null];
+  if (!href) return el('div', { class: 'set-row set-static' }, parts);
+  return el('a', { class: 'set-row', href }, [...parts, el('span', { class: 'set-chev', 'aria-hidden': 'true' }, '›')]);
 }
 
 const AUTO_LOCK_OPTIONS = [[0, 'しない'], [5, '5分'], [10, '10分'], [15, '15分'], [30, '30分'], [60, '60分']];
@@ -38,7 +118,7 @@ async function buildLocalPasswordSection(ctx) {
   const hint = el('p', { class: 'text-error', 'aria-live': 'polite' });
   const pw = (ph, auto = 'new-password') => asciiPasswordInput(el('input', { type: 'password', class: 'field', placeholder: ph, autocomplete: auto }), hint);
   const enabled = await store.hasPassphrase();
-  const reload = () => { ctx.lockConfigChanged(); ctx.navigate('#/settings'); };
+  const reload = () => { ctx.lockConfigChanged(); ctx.rerender(); };
 
   // 復旧コードを控えてもらってから保存する（やめたら何も変わらない）
   const commitWithCode = async (prepared, doneMsg) => {
@@ -133,7 +213,7 @@ async function buildServerLockSection(ctx) {
 
   const hint = el('p', { class: 'text-error', 'aria-live': 'polite' });
   const pw = (ph) => asciiPasswordInput(el('input', { type: 'password', class: 'field', placeholder: ph, autocomplete: 'new-password' }), hint);
-  const after = (r, msg) => { ctx.toast(msg, 'success'); ctx.lockConfigChanged(); ctx.navigate('#/settings'); return r; };
+  const after = (r, msg) => { ctx.toast(msg, 'success'); ctx.lockConfigChanged(); ctx.rerender(); return r; };
   const fail = (e) => ctx.toast(e.message, 'error');
 
   if (!st.enabled) {
@@ -172,17 +252,6 @@ async function buildServerLockSection(ctx) {
   })]));
   section.appendChild(el('p', { class: 'text-muted' }, 'パスワードを忘れたときは、このPCで、LexManagerのフォルダにある「LexManager-lock-reset.bat」をダブルクリックするとロックが外れます（データは消えません）。'));
   return section;
-}
-
-/** PC版の設定は項目が多いので、先頭に目次（押すとその欄へ移動）を付ける */
-function addToc(container) {
-  const sections = [...container.querySelectorAll(':scope > section.section')]
-    .map((s) => ({ s, h: s.querySelector('h3') })).filter((x) => x.h);
-  if (sections.length < 4) return;
-  const toc = el('nav', { class: 'settings-toc', 'aria-label': '設定の目次' }, sections.map(({ s, h }) =>
-    el('button', { type: 'button', class: 'btn btn-small', onClick: () => s.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, h.textContent)));
-  const title = container.querySelector(':scope > .view-title');
-  if (title) title.after(toc); else container.prepend(toc);
 }
 
 async function renderServerMode(container, ctx) {
@@ -429,7 +498,7 @@ async function renderServerMode(container, ctx) {
 
   // アプリを終了
   const shutdownSection = el('section', { class: 'section' });
-  shutdownSection.appendChild(el('h3', {}, 'アプリ'));
+  shutdownSection.appendChild(el('h3', {}, 'アプリを終了'));
   shutdownSection.appendChild(el('button', { type: 'button', class: 'btn btn-danger', onClick: async () => {
     const ok = await confirmDialog('アプリを終了します（ブラウザの画面は閉じても大丈夫です）。よろしいですか？', { okLabel: '終了する' });
     if (!ok) return;
@@ -608,12 +677,12 @@ async function buildOneDriveSection(ctx) {
       if (s.needLogin) ctx.toast('再ログインが必要です', 'error');
       else if (s.lastError) ctx.toast(`同期に失敗しました: ${s.lastError}`, 'error');
       else ctx.toast(`同期しました${r && r.sent ? `（${r.sent}件を送信）` : ''}${r && r.imported ? '（PCのデータを読み込み）' : ''}`, 'success');
-      ctx.navigate('#/settings');
+      ctx.rerender();
     } }, '今すぐ同期') : null,
     connected ? el('button', { type: 'button', class: 'btn btn-danger', onClick: async () => {
       if (!(await ctx.confirm('OneDriveとの接続を解除します（この端末のデータは消えません。以後は手動の同期になります）。よろしいですか？', { okLabel: '接続を解除する', danger: true }))) return;
       await store.clearOd();
-      ctx.navigate('#/settings');
+      ctx.rerender();
     } }, '接続を解除') : null
   ]));
   return section;
@@ -662,7 +731,7 @@ async function renderLocalMode(container, ctx) {
     try {
       const r = await store.exportChanges();
       ctx.toast(`${r.count}件の変更を書き出しました。OneDriveの「LexManagerData」フォルダの「mobile」→「inbox」に保存してください`, 'success');
-      ctx.navigate('#/settings');
+      ctx.rerender();
     } catch (e) {
       ctx.toast('書き出しに失敗しました: ' + e.message, 'error');
     }

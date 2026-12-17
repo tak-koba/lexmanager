@@ -6,11 +6,6 @@ import {
 } from './_shared.js';
 import { formatDateTime } from '../ui/dates.js';
 
-/** 秘書ダッシュボードの場所（DX\secretary-dashboard。事務所PCの 127.0.0.1:8766、iPhoneは Tailscale の /hisho/） */
-function secretaryDashboardUrl(ctx) {
-  return ctx.caps && ctx.caps.local ? 'https://office-dpc03.tail2a9308.ts.net/hisho/' : 'http://127.0.0.1:8766/';
-}
-
 export async function render(container, params, ctx) {
   clear(container);
   container.appendChild(el('h1', { class: 'view-title' }, 'ホーム'));
@@ -30,9 +25,8 @@ export async function render(container, params, ctx) {
       await quickCreateTodoDialog(ctx, all.cases);
       render(container, params, ctx);
     } }, '＋ToDo'),
-    el('button', { type: 'button', class: 'btn', title: 'Googleカレンダーを開く', onClick: openCalendar }, '📅 カレンダー'),
-    // 秘書ダッシュボード（別アプリ。事務所PCで動く）。PCは直接、iPhoneはTailscale経由で開く
-    el('a', { class: 'btn', href: secretaryDashboardUrl(ctx), target: '_blank', rel: 'noopener', title: '秘書ダッシュボードを開く（iPhoneはTailscaleをオンにしてから）' }, '🗂 秘書')
+    el('button', { type: 'button', class: 'btn', title: 'Googleカレンダーを開く', onClick: openCalendar }, '📅 カレンダー')
+    // 秘書ダッシュボード・メールへは上の帯の ⊞（アプリ切替）から移る（業務アプリ統合 設計書 §6.2）
   ]);
   const syncPanel = el('div', { class: 'sync-panel', hidden: true });
   // ［同期］: PC と、OneDrive自動同期につないだiPhoneは押したらすぐ同期（確認なし）。
@@ -378,7 +372,7 @@ async function buildAttentionSection(ctx) {
       const n = (res && res.items && res.items.length) || 0;
       if (n > 0) {
         any = true;
-        list.appendChild(el('li', { class: 'list-row', onClick: () => ctx.navigate('#/settings') }, `競合しているレコードが ${n} 件あります`));
+        list.appendChild(el('li', { class: 'list-row', onClick: () => ctx.navigate('#/settings/conflicts') }, `競合しているレコードが ${n} 件あります`));
       }
     } catch (e) { /* ignore */ }
   }
@@ -400,10 +394,10 @@ async function buildAttentionSection(ctx) {
       const r = g.result || {};
       if (g.connected && g.reauth) {
         any = true;
-        list.appendChild(el('li', { class: 'list-row', onClick: () => ctx.navigate('#/settings') }, 'Googleカレンダーへの再ログインが必要です（設定の「Googleカレンダー連携」で［ログインし直す］）'));
+        list.appendChild(el('li', { class: 'list-row', onClick: () => ctx.navigate('#/settings/gcal') }, 'Googleカレンダーへの再ログインが必要です（設定の「Googleカレンダー連携」で［ログインし直す］）'));
       } else if (g.connected && g.error) {
         any = true;
-        list.appendChild(el('li', { class: 'list-row', onClick: () => ctx.navigate('#/settings') }, `Googleカレンダーの同期でエラーがありました: ${g.error}`));
+        list.appendChild(el('li', { class: 'list-row', onClick: () => ctx.navigate('#/settings/gcal') }, `Googleカレンダーの同期でエラーがありました: ${g.error}`));
       }
       if (r.held && r.held.length) {
         any = true;
@@ -422,7 +416,7 @@ async function buildAttentionSection(ctx) {
       const status = await ctx.store.migrationStatus();
       if (status && !status.migrated) {
         any = true;
-        list.appendChild(el('li', { class: 'list-row', onClick: () => ctx.navigate('#/settings') }, '旧データの移行が完了していません'));
+        list.appendChild(el('li', { class: 'list-row', onClick: () => ctx.navigate('#/settings/migrate') }, '旧データの移行が完了していません'));
       }
     } catch (e) { /* ignore */ }
   }
