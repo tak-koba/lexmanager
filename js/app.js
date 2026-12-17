@@ -159,7 +159,7 @@ async function renderTwoPane(pane, match, ctx) {
 // 表示名は英字（設計書 §3-9: Home／Dashboard／Mail／LexManager）。
 // pc＝事務所PCで開いたとき、phone＝iPhone版（GitHub Pages）で開いたとき。null は「準備中」。
 export const APP_LINKS = [
-  { key: 'entry', icon: '🏠', label: 'Home', pc: null, phone: null },
+  { key: 'entry', icon: '🏠', label: 'Home', pc: 'http://127.0.0.1:8766/apps/', phone: 'https://office-dpc03.tail2a9308.ts.net/apps/' },
   { key: 'hisho', icon: '🗂', label: 'Dashboard', pc: 'http://127.0.0.1:8766/', phone: 'https://office-dpc03.tail2a9308.ts.net/hisho/' },
   { key: 'mail', icon: '✉️', label: 'Mail', pc: 'http://127.0.0.1:8765/', phone: 'https://office-dpc03.tail2a9308.ts.net/' },
   { key: 'lex', icon: '⚖️', label: 'LexManager', current: true }
@@ -245,7 +245,7 @@ function openAppMenu() {
       item.href = url;
       item.target = '_blank';
       item.rel = 'noopener';
-      if (app.key === 'hisho' && phone) item.title = 'iPhoneはTailscaleをオンにしてから';
+      if ((app.key === 'hisho' || app.key === 'entry') && phone) item.title = 'iPhoneはTailscaleをオンにしてから';
       item.addEventListener('click', () => closeAppMenu());
     } else {
       item = document.createElement('span');
