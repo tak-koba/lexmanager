@@ -25,7 +25,7 @@ export async function render(container, params, ctx) {
       render(container, params, ctx);
     } }, '＋ToDo'),
     el('button', { type: 'button', class: 'btn', title: 'Googleカレンダーを開く', onClick: openCalendar }, '📅 カレンダー')
-    // 秘書ダッシュボード・メールへは上の帯の ⊞（アプリ切替）から移る（業務アプリ統合 設計書 §6.2）
+    // Dashboard（秘書ダッシュボード）・Mail へは上の帯の ⊞（アプリ切替）から移る（業務アプリ統合 設計書 §6.2）
   ]);
   const syncPanel = el('div', { class: 'sync-panel', hidden: true });
   // ［同期］: PC と、OneDrive自動同期につないだiPhoneは押したらすぐ同期（確認なし）。

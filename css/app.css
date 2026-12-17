@@ -105,13 +105,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .hdr-left { grid-column: 1; justify-self: start; display: flex; align-items: center; min-width: 0; }
 .hdr-title { grid-column: 2; margin: 0; font-size: 17px; font-weight: 700; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 50vw; }
-.hdr-right { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 4px; min-width: 0; }
-.hbtn { background: none; border: 0; color: var(--accent); font-size: 17px; padding: 8px; min-height: 44px; min-width: 44px;
+.hdr-right { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.hbtn { background: var(--surface); border: 1px solid var(--border); color: var(--accent); font-size: 17px; padding: 0 10px; min-height: 44px; min-width: 44px;
   display: inline-flex; align-items: center; justify-content: center; gap: 4px; text-decoration: none; cursor: pointer;
-  white-space: nowrap; touch-action: manipulation; -webkit-touch-callout: none; border-radius: 8px; }
-.hbtn:hover { text-decoration: none; background: color-mix(in srgb, var(--border) 40%, transparent); }
+  white-space: nowrap; touch-action: manipulation; -webkit-touch-callout: none; border-radius: 10px; }
+/* 帯のボタンは囲い（枠線＋角丸）付き・44px以上。⚙・⊞・🔍はアイコンだけ（設計書 §5.2） */
+.hbtn:hover { text-decoration: none; background: var(--surface-2); }
 .hbtn:active { opacity: .5; }
-.hbtn-label { font-size: 15px; }
 .hbtn-apps > span[aria-hidden] { font-size: 20px; line-height: 1; }
 .hbtn-search { display: none; }
 .nav-toggle { display: none; }
@@ -123,7 +123,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .global-search input:focus { border-color: var(--focus); outline: none; }
 
-/* ⊞ アプリ切替の一覧（入口／秘書／メール／LexManager） */
+/* ⊞ アプリ切替の一覧（Home／Dashboard／Mail／LexManager） */
 .app-menu { position: fixed; z-index: 60; top: calc(var(--header-h) + env(safe-area-inset-top) + 4px); left: max(8px, env(safe-area-inset-left));
   min-width: 240px; padding: 6px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border);
   box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
@@ -546,7 +546,6 @@ pre { white-space: pre-wrap; word-break: break-word; margin: 0; font-family: inh
   body { font-size: 16px; }
   .global-search { display: none; }
   .hbtn-search { display: inline-flex; }
-  .hbtn-label { display: none; }
   .sidebar { display: none; }
   .view-root { padding: 14px 12px calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); }
   .tab-bar {

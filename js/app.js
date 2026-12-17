@@ -156,11 +156,12 @@ async function renderTwoPane(pane, match, ctx) {
 
 // 行き先の控え表は 設計書 §10（DX\docs\2026-12-18-gyomu-apps-integration-design.md）。
 // ポートやURLを変えたら、秘書ダッシュボード・webedit の一覧も同じに直す。
+// 表示名は英字（設計書 §3-9: Home／Dashboard／Mail／LexManager）。
 // pc＝事務所PCで開いたとき、phone＝iPhone版（GitHub Pages）で開いたとき。null は「準備中」。
 export const APP_LINKS = [
-  { key: 'entry', icon: '🏠', label: '入口', pc: null, phone: null },
-  { key: 'hisho', icon: '🗂', label: '秘書', pc: 'http://127.0.0.1:8766/', phone: 'https://office-dpc03.tail2a9308.ts.net/hisho/' },
-  { key: 'mail', icon: '✉️', label: 'メール', pc: 'http://127.0.0.1:8765/', phone: 'https://office-dpc03.tail2a9308.ts.net/' },
+  { key: 'entry', icon: '🏠', label: 'Home', pc: null, phone: null },
+  { key: 'hisho', icon: '🗂', label: 'Dashboard', pc: 'http://127.0.0.1:8766/', phone: 'https://office-dpc03.tail2a9308.ts.net/hisho/' },
+  { key: 'mail', icon: '✉️', label: 'Mail', pc: 'http://127.0.0.1:8765/', phone: 'https://office-dpc03.tail2a9308.ts.net/' },
   { key: 'lex', icon: '⚖️', label: 'LexManager', current: true }
 ];
 
