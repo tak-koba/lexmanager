@@ -112,7 +112,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* 帯のボタンは囲い（枠線＋角丸）付き・44px以上。⚙・⊞・🔍はアイコンだけ（設計書 §5.2） */
 .hbtn:hover { text-decoration: none; background: var(--surface-2); }
 .hbtn:active { opacity: .5; }
-.hbtn-apps > span[aria-hidden] { font-size: 20px; line-height: 1; }
 .hbtn-search { display: none; }
 .nav-toggle { display: none; }
 .global-search { width: min(360px, 30vw); }
