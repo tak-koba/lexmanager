@@ -67,8 +67,10 @@ viewRoot.addEventListener('change', (e) => {
   const f = e.target.closest && e.target.closest('form');
   if (f) f.dataset.dirty = '1';
 });
+let leavingConfirmed = false; // ⊞で別のアプリへ移ることを確認済み
+window.addEventListener('pageshow', () => { leavingConfirmed = false; }); // 戻るボタンで戻ってきたときは元に戻す
 window.addEventListener('beforeunload', (e) => {
-  if (hasDirtyForm()) { e.preventDefault(); e.returnValue = ''; }
+  if (!leavingConfirmed && hasDirtyForm()) { e.preventDefault(); e.returnValue = ''; }
 });
 
 function buildCtx() {
@@ -243,10 +245,21 @@ function openAppMenu() {
     } else if (url) {
       item = document.createElement('a');
       item.href = url;
-      item.target = '_blank';
-      item.rel = 'noopener';
+      // 別のアプリへは同じタブで移る（設計書 §3-11。Mail の⊞と同じ）。
+      // 未保存の入力があれば、画面の移動と同じ確認を出してから移る。
       if ((app.key === 'hisho' || app.key === 'entry') && phone) item.title = 'iPhoneはTailscaleをオンにしてから';
-      item.addEventListener('click', () => closeAppMenu());
+      item.addEventListener('click', async (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) { closeAppMenu(); return; } // Ctrl+クリック等は新しいタブのまま
+        e.preventDefault();
+        closeAppMenu();
+        const custom = typeof state.currentUnsavedCheck === 'function' && state.currentUnsavedCheck();
+        if (custom || hasDirtyForm()) {
+          const ok = await confirmDialog('保存されていない変更があります。移動しますか？（入力した内容は失われます）', { okLabel: '移動する' });
+          if (!ok) return;
+          leavingConfirmed = true; // ブラウザの「このサイトを離れますか」を二重に出さない
+        }
+        location.href = url;
+      });
     } else {
       item = document.createElement('span');
       item.setAttribute('aria-disabled', 'true');
