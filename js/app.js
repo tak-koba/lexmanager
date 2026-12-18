@@ -160,6 +160,9 @@ async function renderTwoPane(pane, match, ctx) {
 // ポートやURLを変えたら、秘書ダッシュボード・webedit の一覧も同じに直す。
 // 表示名は英字（設計書 §3-9: Home／Dashboard／Mail／LexManager）。
 // pc＝事務所PCで開いたとき、phone＝iPhone版（GitHub Pages）で開いたとき。null は「準備中」。
+// PCで⊞の行き先を相手のアプリの窓で開くか（この端末の設定。settings.js と同じ名前）
+export const APP_WINDOW_KEY = 'lm-app-window';
+
 export const APP_LINKS = [
   { key: 'entry', icon: '🏠', label: 'Home', pc: 'http://127.0.0.1:8766/apps/', phone: 'https://office-dpc03.tail2a9308.ts.net/apps/' },
   { key: 'hisho', icon: '🗂', label: 'Dashboard', pc: 'http://127.0.0.1:8766/', phone: 'https://office-dpc03.tail2a9308.ts.net/hisho/' },
@@ -235,6 +238,10 @@ function openAppMenu() {
   const btn = document.getElementById('appSwitch');
   if (!menu || !btn) return;
   const phone = isLocalMode();
+  // PC（試し。設計書 §6.3）: 設定でオンにしたときだけ、相手のアプリの窓で開く（target=_blank）。
+  // Edge で相手をアプリとして入れ「サポートされているリンクを開く」をオンにしていれば、その窓が開く／前に出る。
+  // オフ（既定）とiPhone版は、同じタブで移る（§3-11）。
+  const ownWindow = !phone && localStorage.getItem(APP_WINDOW_KEY) === '1';
   menu.innerHTML = '';
   for (const app of APP_LINKS) {
     const url = app.current ? null : (phone ? app.phone : app.pc);
@@ -248,8 +255,9 @@ function openAppMenu() {
       // 別のアプリへは同じタブで移る（設計書 §3-11。Mail の⊞と同じ）。
       // 未保存の入力があれば、画面の移動と同じ確認を出してから移る。
       if ((app.key === 'hisho' || app.key === 'entry') && phone) item.title = 'iPhoneはTailscaleをオンにしてから';
+      if (ownWindow) { item.target = '_blank'; item.rel = 'noopener'; }
       item.addEventListener('click', async (e) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) { closeAppMenu(); return; } // Ctrl+クリック等は新しいタブのまま
+        if (ownWindow || e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) { closeAppMenu(); return; } // Ctrl+クリック等は新しいタブのまま
         e.preventDefault();
         closeAppMenu();
         const custom = typeof state.currentUnsavedCheck === 'function' && state.currentUnsavedCheck();
