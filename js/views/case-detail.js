@@ -3,12 +3,10 @@ import { el, clear } from '../ui/dom.js';
 import { guardNavigation } from '../ui/forms.js';
 import { ConflictError } from '../api.js';
 import { googleCalendarUrl, buildIcs, downloadIcs } from '../util/calendar.js';
-import { extractTodoCandidates } from '../util/suggest.js';
-import { openDialog } from '../ui/dialog.js';
 import {
   displayName, opponentName, sortByKana, formatDate, formatDateTime, newId,
-  renderDeadlineBadge, telLink, copyButton, sectionHeader, saveRecord, deleteRecordButton, dateTimeInputs, defaultTodo, runAiExtractFlow,
-  todoViewRow, todoGroupEditor, commitTodoPlan,
+  renderDeadlineBadge, telLink, copyButton, sectionHeader, saveRecord, deleteRecordButton, runAiExtractFlow,
+  dashboardUrl,
   editBar, takeNewDraft
 } from './_shared.js';
 import { defaultCase } from '../model.js';
@@ -67,10 +65,9 @@ export async function render(container, params, ctx) {
   }
 
   // 一括編集: 編集中は全セクションが入力欄になり、上部バーの［保存］でまとめて保存する。
-  // ToDoも一緒に編集し、案件の保存に成功したあとでToDoの変更を保存する。
+  // ToDoは Dashboard で扱う（業務アプリ統合 §7.1・C2）。ここには件数と Dashboard への入口だけ置く。
   let editMode = isNew;
   let collectors = [];
-  let todoEditor = null;
   ctx.unsavedGuard.set(() => editMode && dirty);
 
   function renderAll() {
@@ -92,8 +89,7 @@ export async function render(container, params, ctx) {
     else root.appendChild(buildRoleSection());
     root.appendChild(buildTrialSection());
     if (record.caseType === 'client') root.appendChild(buildOpponentsSection());
-    todoEditor = null;
-    root.appendChild(buildTodoSection());
+    if (!isNew) root.appendChild(buildTodoSection());
     root.appendChild(buildMinutesSection());
     root.appendChild(buildNotesSection());
     // 削除は誤操作を避けるため画面の一番下に（閲覧中のみ）
@@ -107,8 +103,6 @@ export async function render(container, params, ctx) {
   }
 
   async function saveAll() {
-    const plan = todoEditor ? todoEditor.collect() : null;
-    if (plan && plan.errors.length) { ctx.toast(plan.errors[0], 'error'); return; }
     const edited = Object.assign({}, ...collectors.map((f) => f()));
     if (isNew) {
       let created;
@@ -119,22 +113,15 @@ export async function render(container, params, ctx) {
         return;
       }
       ctx.toast('案件を登録しました', 'success');
-      if (plan && plan.creates.length) {
-        plan.creates = plan.creates.map((t) => ({ ...t, caseId: created.id })); // 新規案件のToDoは登録した案件に紐付ける
-        const { failed } = await commitTodoPlan(ctx, { ...plan, updates: [], removes: [] });
-        if (failed) ctx.toast(`ToDo ${failed}件を保存できませんでした`, 'error');
-      }
       editMode = false; setDirty(false);
+      // 入力欄の「未保存」の印も消す（残ると、登録した案件の画面へ移るときに「保存されていない変更があります」と出る）
+      root.querySelectorAll('form[data-dirty]').forEach((f) => { delete f.dataset.dirty; });
       ctx.navigate(`#/cases/${created.id}`);
       return;
     }
     const saved = await saveRecord(ctx, 'cases', record, { ...record, ...edited });
     if (!saved) return;
     record = saved;
-    if (plan && plan.creates.length + plan.updates.length + plan.removes.length) {
-      const { failed } = await commitTodoPlan(ctx, plan);
-      if (failed) ctx.toast(`ToDo ${failed}件を保存できませんでした`, 'error');
-    }
     editMode = false;
     setDirty(false);
     if (ctx.rerender) ctx.rerender(); else renderAll();
@@ -471,44 +458,15 @@ export async function render(container, params, ctx) {
   }
 
   // ---------------- ToDo ----------------
-  // 閲覧中は完了チェックと追加だけ即時保存。編集中は案件と一緒にまとめて編集し、［保存］で案件の後に保存する。
+  // 読むだけ。件数と、この案件で絞った Dashboard への入口の1行（業務アプリ統合 §7.1・C2）
   function buildTodoSection() {
     const section = el('section', { class: 'section' });
     section.appendChild(sectionHeader('ToDo'));
-    const todos = (all.todos || []).filter((t) => t.caseId === record.id)
-      .sort((a, b) => (a.done - b.done) || (a.deadline || '9999').localeCompare(b.deadline || '9999'));
-    const clientById = new Map(clients.map((c) => [c.id, c]));
-
-    if (editMode) {
-      todoEditor = todoGroupEditor({ todos, cases: all.cases || [], clients, fixedCaseId: record.id });
-      todoEditor.node.addEventListener('input', () => setDirty(true));
-      todoEditor.node.addEventListener('change', () => setDirty(true));
-      todoEditor.node.addEventListener('click', (e) => { if (e.target.closest('button')) setDirty(true); });
-      section.appendChild(todoEditor.node);
-      return section;
-    }
-
-    const list = el('div', { class: 'todo-items' });
-    for (const t of todos) {
-      list.appendChild(todoViewRow(ctx, t, { clientById, onChanged: () => render(container, params, ctx) }));
-    }
-    section.appendChild(list);
-    if (!todos.length) section.appendChild(el('p', { class: 'text-muted' }, 'ToDoはありません'));
-
-    const titleInput = el('input', { type: 'text', class: 'field', placeholder: '新しいToDo（タスク）' });
-    const dl = dateTimeInputs('');
-    const deadlineInput = { get value() { return dl.get(); } };
-    const addBtn = el('button', { type: 'button', class: 'btn btn-small', onClick: async () => {
-      if (!titleInput.value) { ctx.toast('内容を入力してください', 'error'); return; }
-      try {
-        await ctx.store.create('todos', { ...defaultTodo(), task: titleInput.value.trim(), deadline: deadlineInput.value, caseId: record.id });
-        ctx.toast('ToDoを追加しました', 'success');
-        render(container, params, ctx);
-      } catch (e) {
-        ctx.toast('追加に失敗しました: ' + e.message, 'error');
-      }
-    } }, '追加');
-    section.appendChild(el('div', { class: 'field-stack' }, [titleInput, el('div', { class: 'field-row' }, [dl.nodes, addBtn])]));
+    const open = (all.todos || []).filter((t) => t.caseId === record.id && !t.done).length;
+    section.appendChild(el('p', { class: 'todo-dashboard-line' }, [
+      el('span', {}, `この案件のToDo ${open}件（未完了）`),
+      el('a', { href: dashboardUrl(ctx, record.id) }, '→ Dashboardで開く')
+    ]));
     return section;
   }
 
@@ -526,47 +484,8 @@ export async function render(container, params, ctx) {
         box.appendChild(el('div', {}, `${formatDate(m.date)} ${m.time || ''} ${m.place || ''}`));
         if (m.attendees) box.appendChild(el('div', { class: 'text-muted' }, `出席: ${m.attendees}`));
         box.appendChild(el('p', {}, m.content || ''));
-        box.appendChild(el('button', { type: 'button', class: 'btn btn-small', onClick: () => extractCandidates(m) }, 'ToDo候補抽出'));
         section.appendChild(box);
       }
-    }
-
-    function extractCandidates(minute) {
-      const candidates = extractTodoCandidates(minute.content || '');
-      if (!candidates.length) {
-        ctx.toast('ToDo候補は見つかりませんでした', 'info');
-        return;
-      }
-      const form = el('form', { class: 'quick-form' });
-      const rows = candidates.map((c) => {
-        const cb = el('input', { type: 'checkbox', checked: true });
-        const titleI = el('input', { type: 'text', class: 'field', value: c.title || '' });
-        const deadlineI = el('input', { type: 'date', class: 'field', value: '' });
-        if (c.deadlineHint) deadlineI.placeholder = c.deadlineHint;
-        form.appendChild(el('div', { class: 'field-row' }, [cb, titleI, deadlineI]));
-        return { cb, titleI, deadlineI };
-      });
-      openDialog({
-        title: 'ToDo候補抽出',
-        bodyNode: form,
-        actions: [
-          { label: 'キャンセル', onClick: () => {} },
-          {
-            label: '登録',
-            primary: true,
-            onClick: async () => {
-              let created = 0;
-              for (const r of rows) {
-                if (!r.cb.checked || !r.titleI.value) continue;
-                await ctx.store.create('todos', { ...defaultTodo(), title: r.titleI.value, deadline: r.deadlineI.value, caseId: record.id });
-                created++;
-              }
-              if (created) ctx.toast(`${created}件のToDoを登録しました`, 'success');
-              render(container, params, ctx);
-            }
-          }
-        ]
-      });
     }
 
     function edit() {

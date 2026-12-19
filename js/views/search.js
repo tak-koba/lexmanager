@@ -1,6 +1,6 @@
 // LexManager 4 - 全体検索（#/search?q=...）
 import { el, clear } from '../ui/dom.js';
-import { displayName, kanaName, renderDeadlineBadge, opponentName, todoTaskText, calendarBadge, conflictResultList } from './_shared.js';
+import { displayName, kanaName, renderDeadlineBadge, opponentName, todoTaskText, calendarBadge, conflictResultList, dashboardUrl } from './_shared.js';
 import { findConflicts } from '../util/conflict.js';
 import { clientEmails } from '../model.js';
 
@@ -123,7 +123,7 @@ export async function render(container, params, ctx) {
       resultsBox.appendChild(el('h3', {}, `ToDo (${todoMatches.length})`));
       const list = el('ul', { class: 'list' });
       for (const t of todoMatches) {
-        list.appendChild(el('li', { class: 'list-row', onClick: () => ctx.navigate(t.caseId ? `#/cases/${t.caseId}` : '#/todos') }, [
+        list.appendChild(el('li', { class: 'list-row', onClick: () => { if (t.caseId) ctx.navigate(`#/cases/${t.caseId}`); else if (ctx.caps.local) ctx.navigate('#/todos'); else location.href = dashboardUrl(ctx); } }, [
           el('div', { class: 'row-main' }, [
             t.done ? el('span', { class: 'chip' }, '完了') : renderDeadlineBadge(t.deadline),
             el('span', {}, todoTaskText(t)),

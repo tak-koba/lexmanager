@@ -722,8 +722,16 @@ function watchServerVersion(store) {
   check();
 }
 
+// PC版にはToDo一覧への入口を置かない（ToDoは Dashboard で扱う。業務アプリ統合 §7.1・C2）。
+// iPhone版は、PCに届かないときでも読めるよう、読むだけの一覧を残す。
+function hidePcTodoNav() {
+  if (isLocalMode()) return;
+  document.querySelectorAll('[data-hash="#/todos"]').forEach((a) => (a.closest('li') || a).remove());
+}
+
 async function bootstrap() {
   viewRoot.innerHTML = '<div class="loading-state">読み込み中…</div>';
+  hidePcTodoNav();
   wireNav();
   wireHeader();
   wireSearch();

@@ -2,7 +2,7 @@
 import { el, clear } from '../ui/dom.js';
 import {
   renderDeadlineBadge, displayName, sortByKana, kanaName,
-  quickCreateClientDialog, quickCreateCaseDialog, quickCreateTodoDialog, openCalendar, todoTaskText, calendarBadge
+  quickCreateClientDialog, quickCreateCaseDialog, openCalendar, dashboardUrl
 } from './_shared.js';
 import { formatDateTime } from '../ui/dates.js';
 
@@ -19,13 +19,9 @@ export async function render(container, params, ctx) {
       const c = await quickCreateCaseDialog(ctx, all.clients);
       if (c) ctx.navigate(`#/cases/${c.id}`);
     } }, '＋案件'),
-    el('button', { type: 'button', class: 'btn', onClick: async () => {
-      const all = await ctx.store.all();
-      await quickCreateTodoDialog(ctx, all.cases);
-      render(container, params, ctx);
-    } }, '＋ToDo'),
     el('button', { type: 'button', class: 'btn', title: 'Googleカレンダーを開く', onClick: openCalendar }, '📅 カレンダー')
     // Dashboard（秘書ダッシュボード）・Mail へは上の帯の ⊞（アプリ切替）から移る（業務アプリ統合 設計書 §6.2）
+    // ToDoの追加・完了とホームのToDo欄は Dashboard に移した（同 §7.1・C2）
   ]);
   const syncPanel = el('div', { class: 'sync-panel', hidden: true });
   // ［同期］: PC と、OneDrive自動同期につないだiPhoneは押したらすぐ同期（確認なし）。
@@ -61,7 +57,6 @@ export async function render(container, params, ctx) {
   const attention = await buildAttentionSection(ctx);
   if (attention) body.appendChild(attention);
   body.appendChild(buildDeadlineSection(all.cases, ctx));
-  body.appendChild(buildTodoSection(all.todos, ctx));
   body.appendChild(buildRecentSection(all, ctx));
 }
 
@@ -251,60 +246,6 @@ function deadlineKindWithin7(dateStr) {
   return '';
 }
 
-function buildTodoSection(todos, ctx) {
-  const section = el('section', { class: 'section' });
-  section.appendChild(el('div', { class: 'section-header' }, [el('h3', {}, 'ToDo')]));
-
-  const open = (todos || []).filter((t) => !t.done);
-  let overdue = 0, today = 0, week = 0, none = 0;
-  for (const t of open) {
-    if (!t.deadline) { none++; continue; }
-    const kind = deadlineKindWithin7(t.deadline);
-    if (kind === 'overdue') overdue++;
-    else if (kind === 'today') today++;
-    else if (kind === 'soon') week++;
-  }
-  // 件数の集計（押せないので、押せるチップと区別して枠なしのラベルで表示）
-  const stat = (label, n) => el('span', { class: 'stat-label' }, [label, el('strong', {}, String(n))]);
-  section.appendChild(el('div', { class: 'stat-row', role: 'group', 'aria-label': '未完了のToDoの件数' }, [
-    stat('超過', overdue),
-    stat('本日', today),
-    stat('7日以内', week),
-    stat('期限なし', none)
-  ]));
-
-  const top = open
-    .slice()
-    .sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'))
-    .slice(0, 8);
-
-  const list = el('ul', { class: 'list' });
-  for (const t of top) {
-    const cb = el('input', {
-      type: 'checkbox',
-      'aria-label': `「${todoTaskText(t)}」を完了にする`,
-      onClick: async (ev) => {
-        ev.stopPropagation();
-        try {
-          await ctx.store.update('todos', { ...t, done: true, doneAt: new Date().toISOString() }, t);
-          ctx.toast('完了にしました', 'success');
-          row.remove();
-        } catch (e) {
-          ctx.toast('更新に失敗しました: ' + e.message, 'error');
-        }
-      }
-    });
-    const row = el('li', { class: 'list-row', onClick: () => ctx.navigate('#/todos') }, [
-      cb,
-      el('div', { class: 'row-main' }, [renderDeadlineBadge(t.deadline), el('span', {}, todoTaskText(t)), calendarBadge(t)])
-    ]);
-    list.appendChild(row);
-  }
-  section.appendChild(list);
-  if (!top.length) section.appendChild(el('p', { class: 'text-muted' }, '未完了のToDoはありません'));
-  return section;
-}
-
 // 最近更新: この端末・他の端末を問わず、最近登録・変更した顧客と案件（直近5件）。続きの作業にすぐ戻るため。
 function buildRecentSection(all, ctx) {
   const section = el('section', { class: 'section' });
@@ -404,7 +345,7 @@ async function buildAttentionSection(ctx) {
       }
       if (r.conflicts && r.conflicts.length) {
         any = true;
-        list.appendChild(el('li', { class: 'list-row', onClick: () => ctx.navigate('#/todos') },
+        list.appendChild(el('li', { class: 'list-row', onClick: () => { location.href = dashboardUrl(ctx); } },
           `Googleカレンダー: 両方で変更されたToDo ${r.conflicts.length}件はLexManagerの内容を残しました（${r.conflicts.map((c) => c.title).slice(0, 3).join('、')}）`));
       }
     } catch (e) { /* ignore */ }

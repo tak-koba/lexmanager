@@ -17,6 +17,11 @@ import { newId } from './model.js';
 const DB_NAME = 'lexmanager4';
 const DB_VERSION = 1;
 const COLLS = ['clients', 'cases', 'todos'];
+// iPhone版はToDoを読むだけ（業務アプリ統合 §7.1・C2）。ToDoの変更は作らず、PCへの書き出し（inbox）にも載せない
+const EXPORT_COLLS = ['clients', 'cases'];
+function refuseTodoWrite(coll) {
+  if (coll === 'todos') throw new Error('ToDoの追加・変更は Dashboard で行ってください（iPhone版は読むだけです）');
+}
 const MANAGED = ['rev', 'updatedAt', 'updatedBy'];
 
 // ---------- IndexedDB（キー・値だけの小さなラッパー） ----------
@@ -606,6 +611,7 @@ export class LocalStore {
 
   async create(coll, record) {
     this._requireUnlocked();
+    refuseTodoWrite(coll);
     const id = record.id || newId(coll === 'clients' ? 'c' : coll === 'cases' ? 'k' : 't');
     const now = nowIso();
     const saved = { ...clone(record), id, rev: 1, createdAt: now, updatedAt: now, updatedBy: this._state.deviceName };
@@ -618,6 +624,7 @@ export class LocalStore {
   // この端末だけの保存なので競合は起きない。PCへの反映時にPC側で3方向マージする。
   async update(coll, record, base) {
     this._requireUnlocked();
+    refuseTodoWrite(coll);
     const current = this._state.records[coll][record.id] || null;
     if (!current) throw new Error('対象のデータが見つかりません（削除された可能性があります）');
     const saved = {
@@ -635,6 +642,7 @@ export class LocalStore {
 
   async remove(coll, record) {
     this._requireUnlocked();
+    refuseTodoWrite(coll);
     delete this._state.records[coll][record.id];
     await this._persist();
     this._notifyChange();
@@ -730,7 +738,7 @@ export class LocalStore {
   _computeChanges() {
     this._requireReadable();
     const changes = [];
-    for (const coll of COLLS) {
+    for (const coll of EXPORT_COLLS) {
       const recs = this._state.records[coll];
       const base = this._state.base[coll];
       for (const [id, rec] of Object.entries(recs)) {

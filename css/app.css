@@ -299,6 +299,12 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
 
 /* ---------- ToDo（案件ごとのまとまり。DESIGN.md §6） ---------- */
 .todo-add { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+/* ToDoは Dashboard で扱う（業務アプリ統合 §7.1・C2）: 読むだけの一覧の上の入口、案件詳細の1行 */
+.todo-dashboard-link { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;
+  margin-bottom: 14px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.todo-dashboard-line { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.todo-dashboard-line a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+.todo-done-mark { display: inline-block; min-width: 1em; font-weight: 700; color: var(--text-2); }
 .todo-add-sub { display: flex; flex-wrap: wrap; gap: 8px; }
 .todo-add-sub > input[type="date"], .todo-add-sub > input[type="time"] { flex: 0 1 auto; width: auto; }
 .todo-add-sub > select { flex: 1 1 12em; min-width: 0; }
