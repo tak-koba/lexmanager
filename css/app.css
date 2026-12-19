@@ -31,6 +31,8 @@
   --radius: 10px;
   --radius-sm: 6px;
   --header-h: 52px;
+  /* 上の帯の上余白（3アプリ共通の値。iPhoneでケースと重ならないよう、切り欠き分＋8px） */
+  --hdr-top: calc(env(safe-area-inset-top, 0px) + 8px);
   --sidebar-w: 200px;
   --tabbar-h: 58px;
   --font: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
@@ -96,9 +98,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
    左＝⊞アプリ切替（一番上の画面）／‹ 戻る（下の階層）、中央＝画面名、右＝検索（PCのみ）と⚙。⚙は必ず一番右 */
 .app-header {
   position: sticky; top: 0; z-index: 30;
-  height: calc(var(--header-h) + env(safe-area-inset-top));
+  height: calc(var(--header-h) + var(--hdr-top));
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px;
-  padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+  padding: var(--hdr-top) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
   background: color-mix(in srgb, var(--bg) 86%, transparent);
   -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
   border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
@@ -123,7 +125,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .global-search input:focus { border-color: var(--focus); outline: none; }
 
 /* ⊞ アプリ切替の一覧（Home／Dashboard／Mail／LexManager） */
-.app-menu { position: fixed; z-index: 60; top: calc(var(--header-h) + env(safe-area-inset-top) + 4px); left: max(8px, env(safe-area-inset-left));
+.app-menu { position: fixed; z-index: 60; top: calc(var(--header-h) + var(--hdr-top) + 4px); left: max(8px, env(safe-area-inset-left));
   min-width: 240px; padding: 6px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border);
   box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
 .app-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 10px;
@@ -153,8 +155,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 .sidebar {
   width: var(--sidebar-w); flex: 0 0 var(--sidebar-w);
-  position: sticky; top: var(--header-h);
-  height: calc(100vh - var(--header-h));
+  position: sticky; top: calc(var(--header-h) + var(--hdr-top));
+  height: calc(100vh - var(--header-h) - var(--hdr-top));
   padding: 12px 8px;
   background: var(--surface);
   border-right: 1px solid var(--border);
@@ -177,7 +179,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* 2ペイン（PC: 一覧｜詳細） */
 .two-pane { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 20px; align-items: start; }
 .two-pane > * { min-width: 0; }
-.pane-list { position: sticky; top: calc(var(--header-h) + 16px); max-height: calc(100vh - var(--header-h) - 32px); overflow: auto; padding: 2px; }
+.pane-list { position: sticky; top: calc(var(--header-h) + var(--hdr-top) + 16px); max-height: calc(100vh - var(--header-h) - var(--hdr-top) - 32px); overflow: auto; padding: 2px; }
 .pane-detail { min-width: 0; }
 .pane-placeholder {
   padding: 60px 20px; text-align: center; color: var(--text-2);
@@ -271,7 +273,7 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
 /* 詳細画面の一括編集バー（編集中は画面上部に固定） */
 .edit-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .edit-bar.editing {
-  position: sticky; top: calc(var(--header-h) + 6px); z-index: 5; padding: 10px 14px;
+  position: sticky; top: calc(var(--header-h) + var(--hdr-top) + 6px); z-index: 5; padding: 10px 14px;
   background: var(--warn-soft); border: 1px solid var(--border); border-radius: var(--radius);
 }
 .edit-bar-label { margin-right: auto; font-weight: 700; color: var(--warn); }
@@ -328,7 +330,7 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
 .conflict-item.conflict-strong { border-color: var(--danger); background: var(--danger-soft); }
 .conflict-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 /* 設定の目次 */
-.section { scroll-margin-top: calc(var(--header-h) + 12px); }
+.section { scroll-margin-top: calc(var(--header-h) + var(--hdr-top) + 12px); }
 /* ToDo一覧: 全体を1枚の枠にし、列見出しは先頭に1回だけ。案件ごとの見出しは細い帯 */
 .todo-board { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
 .todo-board > .todo-item-header { padding: 6px 14px; border-bottom: 1px solid var(--border); }
@@ -572,7 +574,7 @@ pre { white-space: pre-wrap; word-break: break-word; margin: 0; font-family: inh
   .toast { max-width: none; }
   input, select, textarea { font-size: 16px; } /* iOSの自動ズーム防止 */
   input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; }
-  .edit-bar.editing { top: calc(var(--header-h) + env(safe-area-inset-top) + 6px); }
+  .edit-bar.editing { top: calc(var(--header-h) + var(--hdr-top) + 6px); }
   .edit-bar { min-height: 44px; }
   /* 絞込チップは1行で横スクロール（縦の場所を取らない） */
   .chip-row { gap: 6px; flex-wrap: nowrap; overflow-x: auto; margin: 0 -12px 10px; padding: 0 28px 2px 12px; scrollbar-width: none;
