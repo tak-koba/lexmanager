@@ -159,7 +159,7 @@ async function renderTwoPane(pane, match, ctx) {
 // 行き先の控え表は 設計書 §10（DX\docs\2026-12-18-gyomu-apps-integration-design.md）。
 // ポートやURLを変えたら、秘書ダッシュボード・webedit の一覧も同じに直す。
 // 表示名は英字（設計書 §3-9: LEX Home／Dashboard／Mail／CMS。2026-12-25 Home→LEX Home、LexManager→CMS に改称。画面に出る名前だけで、フォルダ名・コマンド・URLは LexManager のまま）。
-// pc＝事務所PCで開いたとき、phone＝iPhone版（GitHub Pages）で開いたとき。null は「準備中」。
+// pc＝事務所PCで開いたとき、phone＝iPhone版（GitHub Pages）で開いたとき。行き先が無い（省略・null）端末では、その項目を出さない。
 // PCで⊞の行き先を相手のアプリの窓で開くか（この端末の設定。settings.js と同じ名前）
 export const APP_WINDOW_KEY = 'lm-app-window';
 
@@ -167,7 +167,9 @@ export const APP_LINKS = [
   { key: 'entry', icon: '🏠', label: 'LEX Home', pc: 'http://127.0.0.1:8766/apps/', phone: 'https://office-dpc03.tail2a9308.ts.net/apps/' },
   { key: 'hisho', icon: '🗂', label: 'Dashboard', pc: 'http://127.0.0.1:8766/', phone: 'https://office-dpc03.tail2a9308.ts.net/hisho/' },
   { key: 'mail', icon: '✉️', label: 'Mail', pc: 'http://127.0.0.1:8765/', phone: 'https://office-dpc03.tail2a9308.ts.net/' },
-  { key: 'lex', icon: '⚖️', label: 'CMS', current: true }
+  { key: 'lex', icon: '⚖️', label: 'CMS', current: true },
+  // iPhoneから事務所PCのThunderbird・Claudeの窓を操作する別アプリ（設計書 §3-9）。PCの行き先は無いので、PCでは出さない
+  { key: 'remote', icon: '🖥️', label: 'Remote App', phone: 'https://office-dpc03.tail2a9308.ts.net:8443/' }
 ];
 
 // 画面名（帯の中央）
@@ -245,6 +247,7 @@ function openAppMenu() {
   menu.innerHTML = '';
   for (const app of APP_LINKS) {
     const url = app.current ? null : (phone ? app.phone : app.pc);
+    if (!app.current && !url) continue; // この端末での行き先が無いアプリは出さない（Remote App はPCで出さない）
     let item;
     if (app.current) {
       item = document.createElement('span');
@@ -254,7 +257,7 @@ function openAppMenu() {
       item.href = url;
       // 別のアプリへは同じタブで移る（設計書 §3-11。Mail の⊞と同じ）。
       // 未保存の入力があれば、画面の移動と同じ確認を出してから移る。
-      if ((app.key === 'hisho' || app.key === 'entry') && phone) item.title = 'iPhoneはTailscaleをオンにしてから';
+      if ((app.key === 'hisho' || app.key === 'entry' || app.key === 'remote') && phone) item.title = 'iPhoneはTailscaleをオンにしてから';
       if (ownWindow) { item.target = '_blank'; item.rel = 'noopener'; }
       item.addEventListener('click', async (e) => {
         if (ownWindow || e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) { closeAppMenu(); return; } // Ctrl+クリック等は新しいタブのまま
