@@ -158,16 +158,16 @@ async function renderTwoPane(pane, match, ctx) {
 
 // 行き先の控え表は 設計書 §10（DX\docs\2026-12-18-gyomu-apps-integration-design.md）。
 // ポートやURLを変えたら、秘書ダッシュボード・webedit の一覧も同じに直す。
-// 表示名は英字（設計書 §3-9: Home／Dashboard／Mail／LexManager）。
+// 表示名は英字（設計書 §3-9: LEX Home／Dashboard／Mail／CMS。2026-12-25 Home→LEX Home、LexManager→CMS に改称。画面に出る名前だけで、フォルダ名・コマンド・URLは LexManager のまま）。
 // pc＝事務所PCで開いたとき、phone＝iPhone版（GitHub Pages）で開いたとき。null は「準備中」。
 // PCで⊞の行き先を相手のアプリの窓で開くか（この端末の設定。settings.js と同じ名前）
 export const APP_WINDOW_KEY = 'lm-app-window';
 
 export const APP_LINKS = [
-  { key: 'entry', icon: '🏠', label: 'Home', pc: 'http://127.0.0.1:8766/apps/', phone: 'https://office-dpc03.tail2a9308.ts.net/apps/' },
+  { key: 'entry', icon: '🏠', label: 'LEX Home', pc: 'http://127.0.0.1:8766/apps/', phone: 'https://office-dpc03.tail2a9308.ts.net/apps/' },
   { key: 'hisho', icon: '🗂', label: 'Dashboard', pc: 'http://127.0.0.1:8766/', phone: 'https://office-dpc03.tail2a9308.ts.net/hisho/' },
   { key: 'mail', icon: '✉️', label: 'Mail', pc: 'http://127.0.0.1:8765/', phone: 'https://office-dpc03.tail2a9308.ts.net/' },
-  { key: 'lex', icon: '⚖️', label: 'LexManager', current: true }
+  { key: 'lex', icon: '⚖️', label: 'CMS', current: true }
 ];
 
 // 画面名（帯の中央）
@@ -197,7 +197,7 @@ let currentMatch = null;
 function updateHeader(match, hash) {
   currentMatch = match;
   const title = document.getElementById('hdrTitle');
-  if (title) title.textContent = VIEW_TITLES[match.view] || 'LexManager';
+  if (title) title.textContent = VIEW_TITLES[match.view] || 'CMS';
   const top = isTopScreen(match);
   const back = document.getElementById('hdrBack');
   const apps = document.getElementById('appSwitch');
@@ -459,7 +459,7 @@ async function unlockLoop(store) {
   box.style.maxWidth = '420px';
   box.style.margin = '40px auto';
   // 見出し・ボタンは自動ロックの画面（lock.js showLockScreen）とそろえる
-  box.innerHTML = '<h2>LexManagerはロック中です</h2><p class="text-muted">この端末のLexManagerデータはパスワードで保護されています。</p>' +
+  box.innerHTML = '<h2>CMSはロック中です</h2><p class="text-muted">この端末のCMSのデータはパスワードで保護されています。</p>' +
     '<label>パスワード<input type="password" autocomplete="current-password" required></label>' +
     '<p class="text-error" aria-live="polite"></p><button class="btn btn-primary" type="submit">ロック解除</button>' +
     '<button class="btn-link lock-forgot" type="button">パスワードを忘れた場合</button>';
@@ -494,7 +494,7 @@ function forgotPcPassword() {
   const body = document.createElement('div');
   body.innerHTML = '<p>このPCで、LexManagerのフォルダにある<strong>「LexManager-lock-reset.bat」</strong>をダブルクリックしてください。ロックが外れます（データは消えません）。</p>' +
     '<p class="text-muted">フォルダ: C:\\Users\\（ユーザー名）\\ClaudeSessions\\DX\\lexmanager-app<br>（コマンドで行う場合: python -m lexmanager lock-reset）</p>' +
-    '<p>実行後、LexManagerの画面を開き直すと、パスワードなしで開けます。新しいパスワードは設定画面の「画面ロック」で設定してください。</p>';
+    '<p>実行後、CMSの画面を開き直すと、パスワードなしで開けます。新しいパスワードは設定画面の「画面ロック」で設定してください。</p>';
   openDialog({ title: 'パスワードを忘れた場合', bodyNode: body, actions: [{ label: '閉じる', primary: true }] });
 }
 
@@ -579,9 +579,9 @@ async function recoverWithCode(store) {
 
 /** この端末のデータを消して初期状態に戻す（PCのデータは残る） */
 async function resetIphoneData(store) {
-  const ok1 = await confirmDialog('パスワードは元に戻せないため、この端末のLexManagerのデータを消して初期状態に戻します。\n\n・PC（事務所PC）のデータは消えません。\n・初期化のあと、設定でOneDriveに接続し直すと、PCの最新データが読み込まれます（アプリケーションIDの入力からやり直しになります）。\n・この端末からPCにまだ送っていない変更は失われます。\n\n初期化しますか？', { okLabel: '初期化へ進む', danger: true });
+  const ok1 = await confirmDialog('パスワードは元に戻せないため、この端末のCMSのデータを消して初期状態に戻します。\n\n・PC（事務所PC）のデータは消えません。\n・初期化のあと、設定でOneDriveに接続し直すと、PCの最新データが読み込まれます（アプリケーションIDの入力からやり直しになります）。\n・この端末からPCにまだ送っていない変更は失われます。\n\n初期化しますか？', { okLabel: '初期化へ進む', danger: true });
   if (!ok1) return;
-  const ok2 = await confirmDialog('本当に、この端末のLexManagerのデータを消しますか？（元に戻せません）', { okLabel: '消して初期化する', danger: true });
+  const ok2 = await confirmDialog('本当に、この端末のCMSのデータを消しますか？（元に戻せません）', { okLabel: '消して初期化する', danger: true });
   if (!ok2) return;
   await store.resetDevice();
   location.reload();

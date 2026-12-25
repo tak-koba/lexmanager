@@ -95,7 +95,7 @@ export function showLockScreen({ label = 'パスワード', message = '', verify
   if (asciiOnly) asciiPasswordInput(input, err);
   const form = el('form', { class: 'lock-form' }, [
     el('div', { class: 'lock-icon', 'aria-hidden': 'true' }, '🔒'),
-    el('h2', { id: 'lm-lock-title' }, 'LexManagerはロック中です'),
+    el('h2', { id: 'lm-lock-title' }, 'CMSはロック中です'),
     message ? el('p', { class: 'text-muted' }, message) : null,
     el('label', {}, [label, input]),
     err,

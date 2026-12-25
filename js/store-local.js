@@ -838,7 +838,7 @@ export class LocalStore {
     const fileObj = new File([blob], filename, { type: 'application/json' });
     if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
       try {
-        await navigator.share({ files: [fileObj], title: 'LexManager 変更データ' });
+        await navigator.share({ files: [fileObj], title: 'CMS 変更データ' });
         method = 'share';
       } catch (e) {
         if (e && e.name === 'AbortError') throw new Error('書き出しを取り消しました');

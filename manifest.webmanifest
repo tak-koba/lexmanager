@@ -1,6 +1,6 @@
 {
-  "name": "LexManager",
-  "short_name": "LexMgr",
+  "name": "CMS",
+  "short_name": "CMS",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

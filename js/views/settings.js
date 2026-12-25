@@ -210,7 +210,7 @@ async function buildServerLockSection(ctx) {
     return section;
   }
   section.appendChild(el('p', { class: 'text-muted' },
-    'パスワードを設定すると、LexManagerを開いたときと、一定時間操作がないときにロックします。ロック中も、iPhoneからの取り込み・Googleカレンダー同期・自動バックアップ・Thunderbirdアドオンとの連携は動き続けます。'));
+    'パスワードを設定すると、CMSを開いたときと、一定時間操作がないときにロックします。ロック中も、iPhoneからの取り込み・Googleカレンダー同期・自動バックアップ・Thunderbirdアドオンとの連携は動き続けます。'));
   section.appendChild(el('p', {}, st.enabled ? '🔒 設定済み' : '未設定'));
 
   const hint = el('p', { class: 'text-error', 'aria-live': 'polite' });
@@ -338,7 +338,7 @@ async function renderServerMode(container, ctx) {
   if (ctx.caps.update) {
     const updateSection = el('section', { class: 'section' });
     updateSection.appendChild(el('h3', {}, 'アプリの更新'));
-    updateSection.appendChild(el('p', { class: 'text-muted' }, 'LexManager本体の新しい版がGitHubにあるかを確認し、あれば取り込みます。適用後はアプリの再起動が必要です。'));
+    updateSection.appendChild(el('p', { class: 'text-muted' }, 'CMS（LexManager）本体の新しい版がGitHubにあるかを確認し、あれば取り込みます。適用後はアプリの再起動が必要です。'));
     const statusBox = el('div', {}, '');
     updateSection.appendChild(statusBox);
     updateSection.appendChild(el('div', { class: 'field-row' }, [
@@ -656,7 +656,7 @@ function gcalStatusText(s) {
   if (s.reauth) return `⚠ 停止中（事務所PCでGoogleへの再ログインが必要。前回 ${when}）`;
   if (!s.ok) return `⚠ エラーで停止中（前回 ${when}）`;
   if (Date.now() - new Date(s.at).getTime() <= 30 * 60 * 1000) return `✅ 動作中（前回の同期 ${when}）`;
-  return `⚠ 止まっています（前回の同期 ${when}。事務所PCのLexManagerが起動していない可能性）`;
+  return `⚠ 止まっています（前回の同期 ${when}。事務所PCのCMSが起動していない可能性）`;
 }
 
 /** iPhone版: OneDrive自動同期（DESIGN.md §14。準備は docs/onedrive-setup.md） */

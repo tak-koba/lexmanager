@@ -163,7 +163,7 @@ function gcalSummary(r) {
 const HELD_LABEL = {
   trashTodos: (n) => `Googleで削除された予定 ${n}件に対応するToDoを、ごみ箱へ移します`,
   imports: (n) => `Googleの予定 ${n}件を、ToDoとして取り込みます`,
-  deleteEvents: (n) => `LexManagerで削除・登録解除したToDoの予定 ${n}件を、Googleから削除します`
+  deleteEvents: (n) => `CMSで削除・登録解除したToDoの予定 ${n}件を、Googleから削除します`
 };
 
 /** iPhoneの「PCのデータを読み込む」: 確認画面の中でファイルを選ぶ（iPhoneでは、ボタンを押した流れの中でないとファイル選択を開けないため）。 */
@@ -346,7 +346,7 @@ async function buildAttentionSection(ctx) {
       if (r.conflicts && r.conflicts.length) {
         any = true;
         list.appendChild(el('li', { class: 'list-row', onClick: () => { location.href = dashboardUrl(ctx); } },
-          `Googleカレンダー: 両方で変更されたToDo ${r.conflicts.length}件はLexManagerの内容を残しました（${r.conflicts.map((c) => c.title).slice(0, 3).join('、')}）`));
+          `Googleカレンダー: 両方で変更されたToDo ${r.conflicts.length}件はCMSの内容を残しました（${r.conflicts.map((c) => c.title).slice(0, 3).join('、')}）`));
       }
     } catch (e) { /* ignore */ }
   }
