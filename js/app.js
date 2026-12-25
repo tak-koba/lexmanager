@@ -1,6 +1,8 @@
 // LexManager 4 - application bootstrap: storage init, hash router, shared ctx.
 
-import { getStore } from './api.js';
+import { getStore, metaWaitMs } from './api.js';
+import { appMode, isPhone } from './mode.js';
+import { backupLabel } from './backup.js';
 import { showToast } from './ui/toast.js';
 import { openDialog, confirmDialog } from './ui/dialog.js';
 import { showLockScreen, isLockShown, IdleWatcher, asciiPasswordInput } from './lock.js';
@@ -29,11 +31,6 @@ const state = {
   currentUnsavedCheck: null
 };
 
-function isLocalMode() {
-  const { protocol, hostname } = window.location;
-  if (hostname === '127.0.0.1' || hostname === 'localhost') return false;
-  return protocol === 'https:' || hostname.endsWith('.github.io');
-}
 
 function matchRoute(hash) {
   for (const route of ROUTES) {
@@ -220,7 +217,7 @@ function goBack() {
 function wireHomeButton() {
   const home = document.getElementById('hdrHome');
   if (!home) return;
-  const phone = isLocalMode();
+  const phone = isPhone();
   home.href = phone ? HOME_LINK.phone : HOME_LINK.pc;
   if (phone) home.title = 'LEX Home に戻る（iPhoneはTailscaleをオンにしてから）';
   home.addEventListener('click', async (e) => {
@@ -282,6 +279,7 @@ async function render({ force = false } = {}) {
       const mod = await import(`./views/${match.view}.js`);
       await mod.render(viewRoot, match.params, ctx);
     }
+    if (document.body.classList.contains('read-only')) disableEditing(viewRoot);
     window.scrollTo(0, scrollY);
   } catch (err) {
     console.error('view load error', err);
@@ -305,7 +303,12 @@ async function render({ force = false } = {}) {
 /** 保存済みの画面ファイル（Service Worker のキャッシュ）を消して読み直す。データ（IndexedDB）は消さない。 */
 async function reloadFresh() {
   try {
-    if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+    // CMS 自身のキャッシュだけを消す（同じサイトに置く Mail・Dashboard・LEX Home の分は残す）
+    if (window.caches) {
+      for (const k of await caches.keys()) {
+        if (k.startsWith('cms-shell-') || k.startsWith('lexmanager-shell-')) await caches.delete(k);
+      }
+    }
     if (navigator.serviceWorker) {
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg) await reg.update().catch(() => {});
@@ -358,7 +361,7 @@ function wireSearch() {
 }
 
 async function registerServiceWorkerIfNeeded() {
-  if (!isLocalMode()) return;
+  if (appMode() === 'pc') return;
   if (!('serviceWorker' in navigator)) return;
   // 新しい版が有効になったら、画面を1回だけ読み直す（読み込み済みの古いファイルと新しいファイルを混ぜないため）。
   // 未保存の入力があるときは読み直さず、次に開いたときに反映する。
@@ -630,7 +633,7 @@ async function startAutoSync(store) {
  * 同じ組み合わせで読み直すのは1回だけ（本体を取り込んだのに再起動していないとき等に、読み直しを繰り返さないため）。
  */
 function watchServerVersion(store) {
-  if (isLocalMode() || typeof store.meta !== 'function') return;
+  if (appMode() === 'pages' || typeof store.meta !== 'function') return;
   let told = false;
   const check = async () => {
     let m;
@@ -657,12 +660,86 @@ function watchServerVersion(store) {
 // PC版にはToDo一覧への入口を置かない（ToDoは Dashboard で扱う。業務アプリ統合 §7.1・C2）。
 // iPhone版は、PCに届かないときでも読めるよう、読むだけの一覧を残す。
 function hidePcTodoNav() {
-  if (isLocalMode()) return;
+  if (isPhone()) return;
   document.querySelectorAll('[data-hash="#/todos"]').forEach((a) => (a.closest('li') || a).remove());
+}
+
+// ---------------- 読むだけの写し（Tailscale版でPCにつながらないとき） ----------------
+// 検索・絞り込み・画面の移動に使うものは残し、それ以外の入力と操作のボタンを止める
+const READ_ONLY_KEEP = 'input[type="search"], #globalSearchInput, .chip, .chip *, .btn-link, a, [data-nav], select:not(form select)';
+
+export function disableEditing(root) {
+  if (!root) return;
+  root.querySelectorAll('input, textarea, select, button').forEach((node) => {
+    if (node.matches(READ_ONLY_KEEP)) return;
+    node.disabled = true;
+  });
+}
+
+function showReadOnlyBanner(store) {
+  document.body.classList.add('read-only');
+  let bar = document.getElementById('readOnlyBanner');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'readOnlyBanner';
+    bar.className = 'read-only-banner';
+    bar.setAttribute('role', 'status');
+    const header = document.querySelector('.app-header');
+    if (header) header.insertAdjacentElement('afterend', bar);
+    else document.body.prepend(bar);
+  }
+  bar.textContent = backupLabel(store.savedAt);
+}
+
+// 前面に戻ったときと30秒ごとにPCを試し、つながったら最新に読み直す
+function watchReconnect() {
+  let busy = false;
+  const tryOnce = async () => {
+    if (busy || document.visibilityState !== 'visible') return;
+    busy = true;
+    try {
+      const res = await fetch('./api/meta', { signal: AbortSignal.timeout(metaWaitMs('tailnet')), cache: 'no-store' });
+      if (res && res.ok) location.reload();
+    } catch (e) { /* まだつながらない */ }
+    busy = false;
+  };
+  document.addEventListener('visibilitychange', tryOnce);
+  setInterval(tryOnce, 30 * 1000);
+}
+
+function showNoBackup(message) {
+  viewRoot.innerHTML = '';
+  const box = document.createElement('div');
+  box.className = 'error-state';
+  box.setAttribute('role', 'alert');
+  box.textContent = message;
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.className = 'btn btn-primary';
+  retry.style.marginTop = '12px';
+  retry.textContent = 'もう一度試す';
+  retry.addEventListener('click', () => location.reload());
+  box.appendChild(document.createElement('br'));
+  box.appendChild(retry);
+  viewRoot.appendChild(box);
+}
+
+// 古い GitHub Pages 版で開いたら、移行の案内を出す（閉じるボタンなし）
+const PAGES_NOTICE = 'CMSは LEX Home から開く形に移りました。送り残しが無いことを確かめてから（ホームの「要対応」に何も出ていなければ大丈夫です）、このアイコンは消してください。';
+function showPagesNotice() {
+  if (appMode() !== 'pages' || document.getElementById('pagesNotice')) return;
+  const bar = document.createElement('div');
+  bar.id = 'pagesNotice';
+  bar.className = 'read-only-banner';
+  bar.setAttribute('role', 'status');
+  bar.textContent = PAGES_NOTICE;
+  const header = document.querySelector('.app-header');
+  if (header) header.insertAdjacentElement('afterend', bar);
 }
 
 async function bootstrap() {
   viewRoot.innerHTML = '<div class="loading-state">読み込み中…</div>';
+  showPagesNotice();
   hidePcTodoNav();
   wireNav();
   wireHeader();
@@ -672,8 +749,21 @@ async function bootstrap() {
     state.store = await getStore();
   } catch (err) {
     console.error('store init failed', err);
+    if (err && err.code === 'no-backup') {
+      showNoBackup(err.message);
+      watchReconnect();
+      await registerServiceWorkerIfNeeded();
+      return;
+    }
     viewRoot.innerHTML = `<div class="error-state">データの読み込みに失敗しました: ${(err && err.message) || err}</div>`;
     return;
+  }
+  const readOnly = !!(state.store.capabilities && state.store.capabilities.readOnly);
+  if (readOnly) {
+    showReadOnlyBanner(state.store);
+    watchReconnect();
+    // 後から描かれる入力欄（2列表示の詳細・開き閉じする欄など）も止める
+    new MutationObserver(() => disableEditing(viewRoot)).observe(viewRoot, { childList: true, subtree: true });
   }
 
   if (typeof state.store.isLocked === 'function' && state.store.isLocked()) {

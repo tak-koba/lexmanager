@@ -10,6 +10,7 @@ import { lookupZip, googleMapsUrl, addressSearchUrl } from '../util/zip.js';
 import { setupKanaAssist } from '../util/kana.js';
 import { ConflictError } from '../api.js';
 import { CONFLICT_KIND_LABEL } from '../util/conflict.js';
+import { isPhone } from '../mode.js';
 
 export { deadlineBadge, displayName, kanaName, sortByKana, opponentName, defaultClient, defaultCase, defaultTodo, newId, PHONE_TYPES, todoCaseText, todoRequesterText, formatDate, formatDateTime, todayIso };
 
@@ -653,7 +654,7 @@ const DASHBOARD_URL = { pc: 'http://127.0.0.1:8766/', phone: 'https://office-dpc
 
 /** Dashboard の入口。caseId を渡すと、その案件のToDoだけに絞って開く（`?case=<caseId>`）。 */
 export function dashboardUrl(ctx, caseId) {
-  const base = ctx && ctx.caps && ctx.caps.local ? DASHBOARD_URL.phone : DASHBOARD_URL.pc;
+  const base = (ctx && ctx.caps && ctx.caps.local) || isPhone() ? DASHBOARD_URL.phone : DASHBOARD_URL.pc;
   return caseId ? `${base}?case=${encodeURIComponent(caseId)}` : base;
 }
 

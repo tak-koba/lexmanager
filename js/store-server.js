@@ -1,6 +1,8 @@
 // LexManager 4 - server-backed storage adapter (talks to the local Python server).
 
 import { ConflictError } from './api.js';
+import { appMode } from './mode.js';
+import { saveBackup } from './backup.js';
 
 const POLL_MS = 5000;
 
@@ -60,7 +62,10 @@ export class ServerStore {
   async all() {
     const data = await this._req('./api/all');
     this._lastStamp = data.stamp;
-    return { clients: data.clients || [], cases: data.cases || [], todos: data.todos || [] };
+    const result = { clients: data.clients || [], cases: data.cases || [], todos: data.todos || [] };
+    // Tailscale版: 読み込むたびに、オフライン用の読むだけの写しを置き換える（待たない。失敗しても画面は止めない）
+    if (appMode() === 'tailnet') saveBackup(result).catch(() => {});
+    return result;
   }
 
   async create(coll, record) {

@@ -4,11 +4,32 @@ import { asciiPasswordInput, PASSWORD_RULE } from '../lock.js';
 import { confirmDialog } from '../ui/dialog.js';
 import { fieldLabel, formatFieldValue } from './_shared.js';
 import { APP_VERSION } from '../version.js';
+import { appMode } from '../mode.js';
 // ホームボタンの行き先（LEX Home）をアプリの窓で開くか（app.js の APP_WINDOW_KEY と同じ名前。app.js は入口のモジュールなので読み込まない）
 const APP_WINDOW_KEY = 'lm-app-window';
 
+// 「iPhoneとのやり取り（手動）」はどこでも出さない（iPhone は Tailscale で PC のデータを直接使う。PC の自動取込はサーバーで動き続ける）
+const HIDE_ALWAYS = ['mobile'];
+// Tailscale版（iPhone から PC の CMS を開いたとき）では、PC の設定を書き換える欄を出さない
+const HIDE_ON_TAILNET = ['basic', 'device', 'apikey', 'appswitch', 'update', 'app', 'migrate', 'legacy'];
+
+function kindLabel(ctx, mode) {
+  if (mode === 'tailnet') return 'iPhone（Tailscale で事務所PCのデータ）';
+  return ctx.caps.local ? 'iPhone版（この端末にデータを保存）' : 'PC版（事務所PCのデータフォルダ）';
+}
+
 export async function render(container, params, ctx) {
   clear(container);
+  const mode = appMode();
+  if (ctx.caps.readOnly) {
+    // PCにつながらないとき（読むだけの写し）: 設定は PC にあるので出せない
+    container.appendChild(el('p', { class: 'text-muted' }, 'PCにつながっていないため、設定は表示できません。つながると自動で最新に戻ります。'));
+    container.appendChild(settingGroup('このアプリについて', [
+      settingRow('バージョン', APP_VERSION, null),
+      settingRow('種類', kindLabel(ctx, mode), null)
+    ]));
+    return;
+  }
   // 各欄（section）をいったん組み立て、⚙の一覧（見出し＋行）か、選んだ1つの欄だけを出す（業務アプリ統合 設計書 §5.4）
   const work = el('div', {});
   if (ctx.caps.ai || ctx.caps.trash || ctx.caps.update || ctx.caps.migrate || ctx.caps.mobileImport || ctx.caps.conflicts) {
@@ -20,7 +41,7 @@ export async function render(container, params, ctx) {
     const h = sec.querySelector('h3');
     const name = h ? h.textContent : `設定${i + 1}`;
     return { sec, h, name, key: settingKey(name, i) };
-  });
+  }).filter((x) => !HIDE_ALWAYS.includes(x.key) && !(mode === 'tailnet' && HIDE_ON_TAILNET.includes(x.key)));
   const notes = [...work.children].filter((n) => !n.matches('section.section')); // 取得失敗の表示など
 
   const want = params && params.section;
@@ -42,7 +63,7 @@ export async function render(container, params, ctx) {
   // 最後に「このアプリについて」（版数）
   index.appendChild(settingGroup('このアプリについて', [
     settingRow('バージョン', APP_VERSION, null),
-    settingRow('種類', ctx.caps.local ? 'iPhone版（この端末にデータを保存）' : 'PC版（事務所PCのデータフォルダ）', null)
+    settingRow('種類', kindLabel(ctx, mode), null)
   ]));
   container.appendChild(index);
 }
@@ -269,10 +290,13 @@ async function renderServerMode(container, ctx) {
   basicSection.appendChild(el('h3', {}, '基本設定'));
   const deviceInput = el('input', { type: 'text', class: 'field', value: settings.deviceName || '' });
   const dataRootInput = el('input', { type: 'text', class: 'field', value: settings.dataRoot || '' });
-  const aiModelInput = el('input', { type: 'text', class: 'field', value: settings.aiModel || '' });
+  // 「auto」（既定）: 名刺・登記は最新の Sonnet、議事メモは最新の Opus を自動で使う。モデル名を書けばそれを使う
+  const aiModelValue = (!settings.aiModel || settings.aiModel === 'claude-opus-5') ? 'auto' : settings.aiModel;
+  const aiModelInput = el('input', { type: 'text', class: 'field', value: aiModelValue, placeholder: 'auto' });
   basicSection.appendChild(el('label', {}, ['端末名', deviceInput]));
   basicSection.appendChild(el('label', {}, ['データフォルダ', dataRootInput]));
   basicSection.appendChild(el('label', {}, ['AIモデル', aiModelInput]));
+  basicSection.appendChild(el('p', { class: 'text-muted' }, 'auto のままなら、名刺・登記の読取は最新の Sonnet、議事メモは最新の Opus を自動で使います（新しいモデルが出たら自動で切り替わります）。'));
   basicSection.appendChild(el('button', { type: 'button', class: 'btn btn-primary', onClick: async () => {
     try {
       await ctx.store.postSettings({ deviceName: deviceInput.value, dataRoot: dataRootInput.value, aiModel: aiModelInput.value });
@@ -549,6 +573,16 @@ async function buildGcalSection(ctx) {
   }
   const rerender = async () => section.replaceWith(await buildGcalSection(ctx));
   const fmt = (iso) => (iso ? String(iso).slice(0, 16).replace('T', ' ') : '');
+
+  if (appMode() === 'tailnet') {
+    // Tailscale版: 状態だけ出す。Googleの戻り先が事務所PC（127.0.0.1）なので、ログインや設定は事務所PCで行う
+    section.appendChild(el('p', {}, st.connected ? (st.reauth ? '⚠ ログインの有効期限が切れました' : '✅ 接続済み') : '未接続'));
+    if (st.calendarId) section.appendChild(el('p', {}, `同期するカレンダー: 「${st.calendarName || st.calendarId}」`));
+    if (st.lastRun) section.appendChild(el('p', { class: 'text-muted' }, `前回の同期: ${fmt(st.lastRun)}`));
+    if (st.error) section.appendChild(el('p', { class: 'text-error' }, `前回のエラー: ${st.error}`));
+    section.appendChild(el('p', { class: 'text-muted' }, 'Googleへのログインは、事務所PCのCMSで行ってください。'));
+    return section;
+  }
 
   section.appendChild(el('p', { class: 'text-muted' },
     'ToDoの「Googleカレンダーに登録」をオンにすると、選んだGoogleカレンダーに予定として登録します。そのカレンダーで追加した予定はToDoとして取り込みます。' +

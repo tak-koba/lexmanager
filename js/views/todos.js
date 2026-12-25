@@ -5,6 +5,7 @@
 // 列はThunderbird「要返信orタスク」に合わせる（済｜期限｜依頼者｜案件｜タスク・詳細。案件ごとのまとまり）。
 import { el, clear } from '../ui/dom.js';
 import { sortByKana, todoViewRow, dashboardUrl } from './_shared.js';
+import { isPhone } from '../mode.js';
 
 // 絞込・並び順は画面移動しても保持する（モジュール変数）
 const persisted = { statusFilter: 'open', deadlineFilter: 'all', groupSort: 'deadline' };
@@ -20,7 +21,7 @@ function dashboardBanner(ctx) {
 export async function render(container, params, ctx) {
   clear(container);
   container.appendChild(dashboardBanner(ctx));
-  if (!ctx.caps.local) {
+  if (!ctx.caps.local && !isPhone()) {
     container.appendChild(el('p', { class: 'text-muted' }, 'ToDoの一覧・追加・編集・完了は Dashboard に移りました。'));
     return;
   }

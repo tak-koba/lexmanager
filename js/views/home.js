@@ -5,6 +5,7 @@ import {
   quickCreateClientDialog, quickCreateCaseDialog, openCalendar, dashboardUrl
 } from './_shared.js';
 import { formatDateTime } from '../ui/dates.js';
+import { appMode } from '../mode.js';
 
 export async function render(container, params, ctx) {
   clear(container);
@@ -35,7 +36,8 @@ export async function render(container, params, ctx) {
     syncBtn.setAttribute('aria-expanded', String(open));
     if (open) await fillSyncPanel(syncPanel, ctx, rerender);
   } }, '⇅ 同期');
-  quickRow.appendChild(syncBtn);
+  // Tailscale版は事務所PCのデータを直接使い、PCの取込・カレンダー同期はPCで自動に動くので［同期］を出さない
+  if (appMode() !== 'tailnet') quickRow.appendChild(syncBtn);
   container.appendChild(quickRow);
   container.appendChild(syncPanel);
 

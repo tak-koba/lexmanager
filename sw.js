@@ -6,7 +6,11 @@
 // APP_SHELL には web/ の全ファイルを載せる（オフラインでも全画面を開けるように）。漏れは tests/test_sw_shell.py で検出する。
 
 // 名前に版番号を入れる（lexmanager/version.py の APP_VERSION と一致させる。tests/test_sw_shell.py で確認）
-const CACHE_NAME = 'lexmanager-shell-2026.12.26.1';
+const CACHE_NAME = 'cms-shell-2026.12.26.2';
+// 片づけるのは CMS 自身のキャッシュだけ（同じサイトに置く Mail・Dashboard・LEX Home の分は消さない）
+function isOwnCache(name) {
+  return name.startsWith('cms-shell-') || name.startsWith('lexmanager-shell-');
+}
 const NETWORK_TIMEOUT_MS = 4000;
 const APP_SHELL = [
   './',
@@ -17,9 +21,11 @@ const APP_SHELL = [
   './js/app.js',
   './js/api.js',
   './js/autosync.js',
+  './js/backup.js',
   './js/lock.js',
   './js/util/conflict.js',
   './js/version.js',
+  './js/mode.js',
   './js/model.js',
   './js/store-server.js',
   './js/store-local.js',
@@ -62,7 +68,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((names) => Promise.all(
-        names.filter((n) => n !== CACHE_NAME).map((n) => caches.delete(n))
+        names.filter((n) => n !== CACHE_NAME && isOwnCache(n)).map((n) => caches.delete(n))
       ))
       .then(() => self.clients.claim())
   );
@@ -77,8 +83,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Never intercept API calls - always go to network.
-  if (url.pathname.includes('/api/')) {
+  // API と添付（/files/）は横取りしない（常にネットワークへ。依頼者の添付を端末のキャッシュに残さない）
+  if (url.pathname.includes('/api/') || url.pathname.includes('/files/')) {
     return;
   }
 
@@ -89,13 +95,24 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(networkFirst(req));
 });
 
+// 一度つながらなかったら、しばらくは待たずにキャッシュから返す
+// （PCが眠っているとき、画面のファイル1本ごとに待ち時間を重ねないため）
+const OFFLINE_HOLD_MS = 30000;
+let offlineUntil = 0;
+
 async function networkFirst(req) {
   const cache = await caches.open(CACHE_NAME);
+  if (Date.now() < offlineUntil) {
+    const cached = await cache.match(req, { ignoreSearch: true });
+    if (cached) return cached;
+  }
   try {
     const res = await withTimeout(fetch(req, { cache: 'no-cache' }), NETWORK_TIMEOUT_MS);
+    offlineUntil = 0;
     if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
     return res;
   } catch (e) {
+    offlineUntil = Date.now() + OFFLINE_HOLD_MS;
     const cached = await cache.match(req, { ignoreSearch: true });
     if (cached) return cached;
     throw e;
