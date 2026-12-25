@@ -4,7 +4,7 @@ import { asciiPasswordInput, PASSWORD_RULE } from '../lock.js';
 import { confirmDialog } from '../ui/dialog.js';
 import { fieldLabel, formatFieldValue } from './_shared.js';
 import { APP_VERSION } from '../version.js';
-// ⊞の行き先をアプリの窓で開くか（app.js の APP_WINDOW_KEY と同じ名前。app.js は入口のモジュールなので読み込まない）
+// ホームボタンの行き先（LEX Home）をアプリの窓で開くか（app.js の APP_WINDOW_KEY と同じ名前。app.js は入口のモジュールなので読み込まない）
 const APP_WINDOW_KEY = 'lm-app-window';
 
 export async function render(container, params, ctx) {
@@ -52,7 +52,7 @@ const SETTING_KEYS = [
   ['基本設定', 'basic'], ['端末名', 'device'], ['APIキー', 'apikey'], ['画面ロック', 'lock'], ['パスワード・ロック', 'lock'],
   ['Googleカレンダー連携', 'gcal'], ['OneDrive自動同期', 'onedrive'], ['PCとのやり取り', 'manual'], ['iPhoneとのやり取り', 'mobile'],
   ['バックアップ', 'backup'], ['競合一覧', 'conflicts'], ['旧データの移行', 'migrate'], ['旧iPhone版データの書き出し', 'legacy'],
-  ['アプリの切替', 'appswitch'], ['アプリの更新', 'update'], ['アプリを終了', 'app']
+  ['ホームボタン', 'appswitch'], ['アプリの更新', 'update'], ['アプリを終了', 'app']
 ];
 const SETTING_GROUPS = [
   ['この端末', ['basic', 'device', 'lock', 'apikey', 'appswitch']],
@@ -283,19 +283,19 @@ async function renderServerMode(container, ctx) {
   } }, '保存'));
   container.appendChild(basicSection);
 
-  // ⊞で別のアプリへ移るときの開き方（PCのみ・この端末だけ。業務アプリ統合 設計書 §6.3 の試し）
+  // ホームボタンで LEX Home へ移るときの開き方（PCのみ・この端末だけ。業務アプリ統合 設計書 §6.3 の試し）
   const switchSection = el('section', { class: 'section' });
-  switchSection.appendChild(el('h3', {}, 'アプリの切替'));
+  switchSection.appendChild(el('h3', {}, 'ホームボタン'));
   const winBox = el('input', { type: 'checkbox', checked: localStorage.getItem(APP_WINDOW_KEY) === '1' });
   winBox.addEventListener('change', () => {
     if (winBox.checked) localStorage.setItem(APP_WINDOW_KEY, '1');
     else localStorage.removeItem(APP_WINDOW_KEY);
-    ctx.toast(winBox.checked ? '⊞の行き先を、そのアプリの窓で開きます' : '⊞の行き先を、同じタブで開きます', 'success');
+    ctx.toast(winBox.checked ? 'LEX Home を、そのアプリの窓で開きます' : 'LEX Home を、同じタブで開きます', 'success');
   });
-  switchSection.appendChild(el('label', {}, [winBox, ' ⊞で選んだアプリを、そのアプリの窓で開く']));
+  switchSection.appendChild(el('label', {}, [winBox, ' ホームボタンで LEX Home を、そのアプリの窓で開く']));
   switchSection.appendChild(el('p', { class: 'text-muted' },
-    'Edge で Mail・Dashboard・Home をアプリとして入れ、edge://apps の各アプリの詳細で「サポートされているリンクを開く」をオンにしたときに使います。' +
-    'オフのときは今の窓の中で切り替わります。オンにしても相手をアプリとして入れていないときは、Edge の普通のタブで開きます。'));
+    'Edge で LEX Home をアプリとして入れ、edge://apps のアプリの詳細で「サポートされているリンクを開く」をオンにしたときに使います。' +
+    'オフのときは今の窓の中で移ります。オンにしても LEX Home をアプリとして入れていないときは、Edge の普通のタブで開きます。'));
   container.appendChild(switchSection);
 
   // APIキー

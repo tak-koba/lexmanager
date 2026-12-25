@@ -67,7 +67,7 @@ viewRoot.addEventListener('change', (e) => {
   const f = e.target.closest && e.target.closest('form');
   if (f) f.dataset.dirty = '1';
 });
-let leavingConfirmed = false; // ⊞で別のアプリへ移ることを確認済み
+let leavingConfirmed = false; // ホームボタンで LEX Home へ移ることを確認済み
 window.addEventListener('pageshow', () => { leavingConfirmed = false; }); // 戻るボタンで戻ってきたときは元に戻す
 window.addEventListener('beforeunload', (e) => {
   if (!leavingConfirmed && hasDirtyForm()) { e.preventDefault(); e.returnValue = ''; }
@@ -153,31 +153,23 @@ async function renderTwoPane(pane, match, ctx) {
   await Promise.all(jobs);
 }
 
-// ---------------- 上の帯（業務アプリ統合 設計書 §5.2）と ⊞ アプリ切替（§6.2） ----------------
-// 左＝⊞（一番上の画面）／‹ 戻る（下の階層）、中央＝画面名、右＝検索（PCのみ）と⚙（必ず一番右）。
+// ---------------- 上の帯（業務アプリ統合 設計書 §5.2）とホームボタン（§6.2） ----------------
+// 左＝ホームボタン（一番上の画面。押すと LEX Home へ移る）／‹ 戻る（下の階層）、中央＝画面名、右＝検索（PCのみ）と⚙（必ず一番右）。
+// 2026-12-26 ⊞アプリ切替（一覧）を廃止し、ホームボタンに統一した（Dashboard・Mail・Remote App と同じ形）。
 
 // 行き先の控え表は 設計書 §10（DX\docs\2026-12-18-gyomu-apps-integration-design.md）。
-// ポートやURLを変えたら、秘書ダッシュボード・webedit の一覧も同じに直す。
-// 表示名は英字（設計書 §3-9: LEX Home／Dashboard／Mail／CMS。2026-12-25 Home→LEX Home、LexManager→CMS に改称。画面に出る名前だけで、フォルダ名・コマンド・URLは LexManager のまま）。
-// pc＝事務所PCで開いたとき、phone＝iPhone版（GitHub Pages）で開いたとき。行き先が無い（省略・null）端末では、その項目を出さない。
-// PCで⊞の行き先を相手のアプリの窓で開くか（この端末の設定。settings.js と同じ名前）
+// ポートやURLを変えたら、秘書ダッシュボード・webedit の行き先も同じに直す。
+// pc＝事務所PCで開いたとき、phone＝iPhone版（GitHub Pages）で開いたとき。
+export const HOME_LINK = { pc: 'http://127.0.0.1:8766/apps/', phone: 'https://office-dpc03.tail2a9308.ts.net/apps/' };
+// PCでホームボタンの行き先を LEX Home のアプリの窓で開くか（この端末の設定。settings.js と同じ名前）
 export const APP_WINDOW_KEY = 'lm-app-window';
-
-export const APP_LINKS = [
-  { key: 'entry', icon: '🏠', label: 'LEX Home', pc: 'http://127.0.0.1:8766/apps/', phone: 'https://office-dpc03.tail2a9308.ts.net/apps/' },
-  { key: 'hisho', icon: '🗂', label: 'Dashboard', pc: 'http://127.0.0.1:8766/', phone: 'https://office-dpc03.tail2a9308.ts.net/hisho/' },
-  { key: 'mail', icon: '✉️', label: 'Mail', pc: 'http://127.0.0.1:8765/', phone: 'https://office-dpc03.tail2a9308.ts.net/' },
-  { key: 'lex', icon: '⚖️', label: 'CMS', current: true },
-  // iPhoneから事務所PCのThunderbird・Claudeの窓を操作する別アプリ（設計書 §3-9）。PCの行き先は無いので、PCでは出さない
-  { key: 'remote', icon: '🖥️', label: 'Remote App', phone: 'https://office-dpc03.tail2a9308.ts.net:8443/' }
-];
 
 // 画面名（帯の中央）
 const VIEW_TITLES = {
   home: 'ホーム', clients: '顧客', 'client-detail': '顧客', cases: '案件', 'case-detail': '案件',
   todos: 'ToDo', tools: 'ツール', settings: '設定', search: '検索'
 };
-// 一番上の画面（左に ⊞ を出す）。それ以外は「‹ 戻る」
+// 一番上の画面（左にホームボタンを出す）。それ以外は「‹ 戻る」
 const TOP_VIEWS = new Set(['home', 'clients', 'cases', 'todos', 'tools', 'search']);
 
 function isTopScreen(match) {
@@ -202,15 +194,14 @@ function updateHeader(match, hash) {
   if (title) title.textContent = VIEW_TITLES[match.view] || 'CMS';
   const top = isTopScreen(match);
   const back = document.getElementById('hdrBack');
-  const apps = document.getElementById('appSwitch');
+  const home = document.getElementById('hdrHome');
   if (back) {
     back.hidden = top;
     back.title = '前の画面へ戻る';
   }
-  if (apps) apps.hidden = !top;
+  if (home) home.hidden = !top;
   const gear = document.getElementById('hdrSettings');
   if (gear) gear.hidden = match.view === 'settings'; // 設定の中では⚙を出さない（webedit と同じ）
-  closeAppMenu();
 }
 
 function goBack() {
@@ -225,98 +216,36 @@ function goBack() {
   else location.hash = parent;
 }
 
-function appMenuEl() { return document.getElementById('appMenu'); }
-
-function closeAppMenu() {
-  const menu = appMenuEl();
-  if (!menu || menu.hidden) return;
-  menu.hidden = true;
-  const btn = document.getElementById('appSwitch');
-  if (btn) btn.setAttribute('aria-expanded', 'false');
-}
-
-function openAppMenu() {
-  const menu = appMenuEl();
-  const btn = document.getElementById('appSwitch');
-  if (!menu || !btn) return;
+/** ホームボタン: 端末に合わせて行き先と開き方を整え、未保存の入力を守ってから LEX Home へ移る */
+function wireHomeButton() {
+  const home = document.getElementById('hdrHome');
+  if (!home) return;
   const phone = isLocalMode();
-  // PC（試し。設計書 §6.3）: 設定でオンにしたときだけ、相手のアプリの窓で開く（target=_blank）。
-  // Edge で相手をアプリとして入れ「サポートされているリンクを開く」をオンにしていれば、その窓が開く／前に出る。
-  // オフ（既定）とiPhone版は、同じタブで移る（§3-11）。
-  const ownWindow = !phone && localStorage.getItem(APP_WINDOW_KEY) === '1';
-  menu.innerHTML = '';
-  for (const app of APP_LINKS) {
-    const url = app.current ? null : (phone ? app.phone : app.pc);
-    if (!app.current && !url) continue; // この端末での行き先が無いアプリは出さない（Remote App はPCで出さない）
-    let item;
-    if (app.current) {
-      item = document.createElement('span');
-      item.setAttribute('aria-current', 'page');
-    } else if (url) {
-      item = document.createElement('a');
-      item.href = url;
-      // 別のアプリへは同じタブで移る（設計書 §3-11。Mail の⊞と同じ）。
-      // 未保存の入力があれば、画面の移動と同じ確認を出してから移る。
-      if ((app.key === 'hisho' || app.key === 'entry' || app.key === 'remote') && phone) item.title = 'iPhoneはTailscaleをオンにしてから';
-      if (ownWindow) { item.target = '_blank'; item.rel = 'noopener'; }
-      item.addEventListener('click', async (e) => {
-        if (ownWindow || e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) { closeAppMenu(); return; } // Ctrl+クリック等は新しいタブのまま
-        e.preventDefault();
-        closeAppMenu();
-        const custom = typeof state.currentUnsavedCheck === 'function' && state.currentUnsavedCheck();
-        if (custom || hasDirtyForm()) {
-          const ok = await confirmDialog('保存されていない変更があります。移動しますか？（入力した内容は失われます）', { okLabel: '移動する' });
-          if (!ok) return;
-          leavingConfirmed = true; // ブラウザの「このサイトを離れますか」を二重に出さない
-        }
-        location.href = url;
-      });
-    } else {
-      item = document.createElement('span');
-      item.setAttribute('aria-disabled', 'true');
+  home.href = phone ? HOME_LINK.phone : HOME_LINK.pc;
+  if (phone) home.title = 'LEX Home に戻る（iPhoneはTailscaleをオンにしてから）';
+  home.addEventListener('click', async (e) => {
+    // PC（設計書 §6.3）: 設定でオンにしたときだけ、LEX Home のアプリの窓で開く（target=_blank）。
+    // オフ（既定）とiPhone版は、同じタブで移る（§3-11）。
+    const ownWindow = !phone && localStorage.getItem(APP_WINDOW_KEY) === '1';
+    if (ownWindow) { home.target = '_blank'; home.rel = 'noopener'; return; }
+    home.removeAttribute('target');
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; // Ctrl+クリック等は新しいタブのまま
+    e.preventDefault();
+    // 未保存の入力があれば、画面の移動と同じ確認を出してから移る
+    const custom = typeof state.currentUnsavedCheck === 'function' && state.currentUnsavedCheck();
+    if (custom || hasDirtyForm()) {
+      const ok = await confirmDialog('保存されていない変更があります。移動しますか？（入力した内容は失われます）', { okLabel: '移動する' });
+      if (!ok) return;
+      leavingConfirmed = true; // ブラウザの「このサイトを離れますか」を二重に出さない
     }
-    item.className = 'app-menu-item';
-    item.setAttribute('role', 'menuitem');
-    const icon = document.createElement('span');
-    icon.className = 'ami-icon';
-    icon.setAttribute('aria-hidden', 'true');
-    icon.textContent = app.icon;
-    const label = document.createElement('span');
-    label.textContent = app.label;
-    item.append(icon, label);
-    const note = app.current ? '使用中 ✓' : (url ? '' : '準備中');
-    if (note) {
-      const n = document.createElement('span');
-      n.className = 'ami-note';
-      n.textContent = note;
-      item.appendChild(n);
-    }
-    menu.appendChild(item);
-  }
-  menu.hidden = false;
-  btn.setAttribute('aria-expanded', 'true');
-  const first = menu.querySelector('a');
-  if (first) first.focus();
+    location.href = home.href;
+  });
 }
 
 function wireHeader() {
   const back = document.getElementById('hdrBack');
   if (back) back.addEventListener('click', goBack);
-  const btn = document.getElementById('appSwitch');
-  if (btn) {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const menu = appMenuEl();
-      if (menu && menu.hidden) openAppMenu(); else closeAppMenu();
-    });
-  }
-  document.addEventListener('click', (e) => {
-    const menu = appMenuEl();
-    if (menu && !menu.hidden && !menu.contains(e.target)) closeAppMenu();
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeAppMenu();
-  });
+  wireHomeButton();
 }
 
 let lastHash = null;

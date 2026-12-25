@@ -20,7 +20,7 @@ export async function render(container, params, ctx) {
       if (c) ctx.navigate(`#/cases/${c.id}`);
     } }, '＋案件'),
     el('button', { type: 'button', class: 'btn', title: 'Googleカレンダーを開く', onClick: openCalendar }, '📅 カレンダー')
-    // Dashboard（秘書ダッシュボード）・Mail へは上の帯の ⊞（アプリ切替）から移る（業務アプリ統合 設計書 §6.2）
+    // Dashboard（秘書ダッシュボード）・Mail へは上の帯のホームボタンで LEX Home へ戻ってから移る（業務アプリ統合 設計書 §6.2）
     // ToDoの追加・完了とホームのToDo欄は Dashboard に移した（同 §7.1・C2）
   ]);
   const syncPanel = el('div', { class: 'sync-panel', hidden: true });

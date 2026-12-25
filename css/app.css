@@ -95,7 +95,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .app-shell { min-height: 100vh; display: flex; flex-direction: column; }
 
 /* 上の帯（業務アプリ統合 設計書 §5.2。秘書ダッシュボードの .top と同じ作り）
-   左＝⊞アプリ切替（一番上の画面）／‹ 戻る（下の階層）、中央＝画面名、右＝検索（PCのみ）と⚙。⚙は必ず一番右 */
+   左＝ホームボタン（一番上の画面。LEX Home へ）／‹ 戻る（下の階層）、中央＝画面名、右＝検索（PCのみ）と⚙。⚙は必ず一番右 */
 .app-header {
   position: sticky; top: 0; z-index: 30;
   height: calc(var(--header-h) + var(--hdr-top));
@@ -111,7 +111,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .hbtn { background: var(--surface); border: 1px solid var(--border); color: var(--accent); font-size: 17px; padding: 0 10px; min-height: 44px; min-width: 44px;
   display: inline-flex; align-items: center; justify-content: center; gap: 4px; text-decoration: none; cursor: pointer;
   white-space: nowrap; touch-action: manipulation; -webkit-touch-callout: none; border-radius: 10px; }
-/* 帯のボタンは囲い（枠線＋角丸）付き・44px以上。⚙・⊞・🔍はアイコンだけ（設計書 §5.2） */
+/* 帯のボタンは囲い（枠線＋角丸）付き・44px以上。⚙・ホーム・🔍はアイコンだけ（設計書 §5.2） */
 .hbtn:hover { text-decoration: none; background: var(--surface-2); }
 .hbtn:active { opacity: .5; }
 .hbtn-search { display: none; }
@@ -123,18 +123,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
   background: var(--surface);
 }
 .global-search input:focus { border-color: var(--focus); outline: none; }
-
-/* ⊞ アプリ切替の一覧（Home／Dashboard／Mail／LexManager） */
-.app-menu { position: fixed; z-index: 60; top: calc(var(--header-h) + var(--hdr-top) + 4px); left: max(8px, env(safe-area-inset-left));
-  min-width: 240px; padding: 6px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
-.app-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 10px;
-  background: none; color: var(--text); font-size: 17px; text-align: left; text-decoration: none; cursor: pointer; }
-.app-menu-item:hover { background: var(--surface-2); text-decoration: none; }
-.app-menu-item .ami-icon { width: 1.5em; text-align: center; }
-.app-menu-item .ami-note { margin-left: auto; font-size: 13px; color: var(--text-2); }
-.app-menu-item[aria-disabled="true"] { color: var(--text-2); cursor: default; }
-.app-menu-item[aria-disabled="true"]:hover { background: none; }
 
 /* 設定（⚙）: iPhoneの設定アプリのような「見出し＋行」の一覧（秘書ダッシュボードの .set-group と同じ形） */
 .set-group + .set-group { margin-top: 22px; }
