@@ -6,7 +6,7 @@
 // APP_SHELL には web/ の全ファイルを載せる（オフラインでも全画面を開けるように）。漏れは tests/test_sw_shell.py で検出する。
 
 // 名前に版番号を入れる（lexmanager/version.py の APP_VERSION と一致させる。tests/test_sw_shell.py で確認）
-const CACHE_NAME = 'cms-shell-2026.12.26.2';
+const CACHE_NAME = 'cms-shell-2026.12.26.3';
 // 片づけるのは CMS 自身のキャッシュだけ（同じサイトに置く Mail・Dashboard・LEX Home の分は消さない）
 function isOwnCache(name) {
   return name.startsWith('cms-shell-') || name.startsWith('lexmanager-shell-');
